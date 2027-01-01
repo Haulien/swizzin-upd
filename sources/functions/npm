@@ -1,15 +1,36 @@
 #!/bin/bash
 #npm related functions
 
+# Prints the major version of the newest Node.js LTS release (from nodejs.org's release index) that NodeSource
+# has a repository for
+function node_lts_major() {
+    local major
+    for major in $(curl -fsSL https://nodejs.org/dist/index.json 2>> "$log" |
+        jq -r '.[] | select(.lts != false) | .version' 2>> "$log" | grep -oP '^v\K[0-9]+' | awk '!seen[$0]++'); do
+        if curl -fsSL -o /dev/null "https://deb.nodesource.com/node_${major}.x/dists/nodistro/Release" 2>> "$log"; then
+            echo "$major"
+            return 0
+        fi
+    done
+    echo_error "Could not find a Node.js LTS release that NodeSource packages (nodejs.org or deb.nodesource.com unreachable?)"
+    return 1
+}
+
+# node_source_list <major>: points apt at NodeSource's repository for that Node.js major version
+function node_source_list() {
+    apt_install ca-certificates curl gnupg
+    mkdir -p /etc/apt/keyrings
+    curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key | gpg --dearmor --yes -o /etc/apt/keyrings/nodesource.gpg
+    echo "deb [signed-by=/etc/apt/keyrings/nodesource.gpg] https://deb.nodesource.com/node_$1.x nodistro main" > /etc/apt/sources.list.d/nodesource.list
+    apt_update
+}
+
 function npm_install() {
+    local major
     if [[ ! -f /etc/apt/sources.list.d/nodesource.list ]]; then
         apt_update
-        apt_install ca-certificates curl gnupg
-        mkdir -p /etc/apt/keyrings
-        curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key | sudo gpg --dearmor -o /etc/apt/keyrings/nodesource.gpg
-        NODE_MAJOR=20
-        echo "deb [signed-by=/etc/apt/keyrings/nodesource.gpg] https://deb.nodesource.com/node_$NODE_MAJOR.x nodistro main" | sudo tee /etc/apt/sources.list.d/nodesource.list
-        apt_update
+        major=$(node_lts_major) || exit 1
+        node_source_list "$major"
         apt_install nodejs
     elif [[ -f /etc/apt/sources.list.d/nodesource.list ]]; then
         npm_update
@@ -22,19 +43,17 @@ function npm_install() {
     fi
 }
 
+# Moves Node.js to the newest LTS release's major version when the installed one is older
 function npm_update() {
+    local current latest
     if [[ -f /etc/apt/sources.list.d/nodesource.list ]]; then
-        if [[ $(grep -m1 -oP 'node_\d+' /etc/apt/sources.list.d/nodesource.list | sed 's/node_//g') -lt "20" ]]; then
-            echo_progress_start "Upgrading nodejs to version 20 LTS"
-            apt_update
-            apt_install ca-certificates curl gnupg
-            mkdir -p /etc/apt/keyrings
-            curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key | sudo gpg --dearmor -o /etc/apt/keyrings/nodesource.gpg
-            NODE_MAJOR=20
-            echo "deb [signed-by=/etc/apt/keyrings/nodesource.gpg] https://deb.nodesource.com/node_$NODE_MAJOR.x nodistro main" | sudo tee /etc/apt/sources.list.d/nodesource.list
-            apt_update
+        current=$(grep -m1 -oP 'node_\K\d+' /etc/apt/sources.list.d/nodesource.list)
+        latest=$(node_lts_major) || return 0
+        if [[ -n $current ]] && ((current < latest)); then
+            echo_progress_start "Upgrading Node.js from ${current} to ${latest} LTS"
+            node_source_list "$latest"
             apt_upgrade
-            echo_progress_done "Npm upgraded"
+            echo_progress_done "Node.js upgraded"
         fi
     fi
 }

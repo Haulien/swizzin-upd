@@ -45,10 +45,46 @@ check "set_rtorrent_version 0.16.29" test $? -eq 0
 check "set_rtorrent_version accepts a v prefix" test $? -eq 0
 (set_rtorrent_version 0.9.8 && [[ $rtorrentver == 0.9.8 && $libtorrentver == 0.13.8 ]]) >/dev/null
 check "set_rtorrent_version 0.9.8 keeps its old libtorrent" test $? -eq 0
+(set_rtorrent_version 0.15.5 && [[ $rtorrentver == 0.15.5 && $libtorrentver == 0.15.5 ]]) >/dev/null
+check "set_rtorrent_version 0.15.5 (typed under Other)" test $? -eq 0
+(set_rtorrent_version 0.10.0 && [[ $rtorrentver == 0.10.0 && $libtorrentver == 0.14.0 ]]) >/dev/null
+check "set_rtorrent_version 0.10.0 (typed under Other)" test $? -eq 0
+(set_rtorrent_version 0.9.7) >/dev/null 2>&1
+check "set_rtorrent_version refuses 0.9.7 (removed)" test $? -ne 0
+(set_rtorrent_version 0.9.6) >/dev/null 2>&1
+check "set_rtorrent_version refuses 0.9.6 (removed)" test $? -ne 0
 (set_rtorrent_version 0.16.999) >/dev/null 2>&1
 check "set_rtorrent_version rejects an untagged version" test $? -ne 0
 (set_rtorrent_version junk) >/dev/null 2>&1
 check "set_rtorrent_version rejects junk" test $? -ne 0
+
+echo "== Menu"
+rt_menu() { # rt_menu <menu answer> [input answer] [cancel]: prints the rtorrentver the menu sets
+    (
+        get_candidate_version() { echo 0.9.8-1; }
+        whiptail() {
+            case " $* " in
+            *" --msgbox "*) return 0 ;;
+            *" --menu "*) printf '%s\n' "$@" >/tmp/rt-menu-shown ;;
+            esac
+            [[ -n $CANCEL ]] && return 1
+            [[ " $* " == *" --menu "* ]] && echo "$MENU" >&2 || echo "$INPUT" >&2
+        }
+        MENU=$1 INPUT=${2:-} CANCEL=${3:-} rtorrentver='' RTORRENT_VERSION=''
+        whiptail_rtorrent 2>/dev/null
+        echo "$rtorrentver"
+    )
+}
+newest_rt=$(_rtorrent_github_versions | head -n1)
+check "menu: picking the newest release sets it" test "$(rt_menu "$newest_rt")" == "$newest_rt"
+check "menu offers 0.9.8, Other and Repo" eval "grep -qx 0.9.8 /tmp/rt-menu-shown && grep -qx Other /tmp/rt-menu-shown && grep -qx Repo /tmp/rt-menu-shown"
+check "menu offers no 0.15, 0.10 or 0.9.6/0.9.7" eval "! grep -qE '^(0\.15\.|0\.10\.|0\.9\.[67]$)' /tmp/rt-menu-shown"
+check "menu: Other with 0.15.5 sets 0.15.5" test "$(rt_menu Other 0.15.5)" == 0.15.5
+check "menu: Other with 0.10.0 sets 0.10.0" test "$(rt_menu Other 0.10.0)" == 0.10.0
+rt_menu Other 0.9.6 >/dev/null
+check "menu: Other with 0.9.6 is refused" test $? -ne 0
+rt_menu "" "" cancel >/dev/null
+check "menu: Cancel stops" test $? -ne 0
 
 echo "== .rtorrent.rc conversion"
 u=ci-swizzin

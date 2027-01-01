@@ -20,33 +20,28 @@ function _rtorrent_github_versions() {
 }
 
 function whiptail_rtorrent() {
-    if [[ -z $rtorrentver ]] && [[ -z $1 ]] && [[ -z $RTORRENT_VERSION ]]; then
+    if [[ -z $rtorrentver ]] && [[ -z ${1:-} ]] && [[ -z $RTORRENT_VERSION ]]; then
         repov=$(get_candidate_version rtorrent)
 
         whiptail --title "rTorrent Install Advisory" --msgbox "We recommend the latest rTorrent version selection instead of repo (distro) releases. They will compile additional performance and stability improvements in 90s." 15 50
 
+        # The newest 0.16 releases; older ones (0.15.x, 0.10.0) can still be typed under Other
         local v latest=()
         while read -r v; do
-            [[ -n $v ]] && latest+=("$v" "(GitHub)")
-        done < <(_rtorrent_github_versions | grep -v '^0\.15\.[135]$' | head -n 6)
+            [[ -n $v ]] && dpkg --compare-versions "$v" ge 0.16 && latest+=("$v" "")
+        done < <(_rtorrent_github_versions | head -n 6)
 
-        function=$(whiptail --title "Choose an rTorrent version" --menu "All versions other than repo will be locally compiled from source" --ok-button "Continue" 22 60 14 \
+        function=$(whiptail --title "Choose an rTorrent version" --menu "All versions other than repo will be locally compiled from source" --ok-button "Continue" 18 60 10 \
             "${latest[@]}" \
-            Other "(type a version)" \
-            0.15.5 "(UDNS)" \
-            0.15.3 "(UDNS)" \
-            0.15.1 "" \
-            0.10.0 "" \
             0.9.8 "" \
-            0.9.7 "" \
-            0.9.6 "" \
+            Other "(type a version)" \
             Repo "(${repov})" 3>&1 1>&2 2>&3) || {
             echo_error "rTorrent version choice aborted"
             exit 1
         }
 
         if [[ $function == Other ]]; then
-            function=$(whiptail --title "rTorrent version" --inputbox "Version to build (0.15.0 or newer, e.g. 0.16.29)" 10 50 3>&1 1>&2 2>&3) || {
+            function=$(whiptail --title "rTorrent version" --inputbox "Version to build: 0.15.0 or newer (e.g. 0.16.29), 0.10.0 or 0.9.8" 10 60 3>&1 1>&2 2>&3) || {
                 echo_error "rTorrent version choice aborted"
                 exit 1
             }
@@ -60,16 +55,6 @@ function whiptail_rtorrent() {
 
 function set_rtorrent_version() {
     case $1 in
-        0.9.6 | '0.9.6')
-            export rtorrentver='0.9.6'
-            export libtorrentver='0.13.6'
-            ;;
-
-        0.9.7 | '0.9.7')
-            export rtorrentver='0.9.7'
-            export libtorrentver='0.13.7'
-            ;;
-
         0.9.8 | '0.9.8')
             export rtorrentver='0.9.8'
             export libtorrentver='0.13.8'
@@ -78,21 +63,6 @@ function set_rtorrent_version() {
         0.10.0 | '0.10.0')
             export rtorrentver='0.10.0'
             export libtorrentver='0.14.0'
-            ;;
-
-        0.15.1 | '0.15.1')
-            export rtorrentver='0.15.1'
-            export libtorrentver='0.15.1'
-            ;;
-
-        0.15.3 | '0.15.3')
-            export rtorrentver='0.15.3'
-            export libtorrentver='0.15.3'
-            ;;
-
-        0.15.5 | '0.15.5')
-            export rtorrentver='0.15.5'
-            export libtorrentver='0.15.5'
             ;;
 
         Repo | 'Repo')
@@ -352,18 +322,8 @@ function build_libtorrent_rakshasa_old() {
     download_libtorrent_rakshasa
     auto_patch_libtorrent_rakshasa
 
-    if [[ ${libtorrentver} =~ ^("0.13.7"|"0.13.8")$ ]]; then
+    if [[ ${libtorrentver} == "0.13.8" ]]; then
         patch -p1 < /etc/swizzin/sources/patches/rtorrent/throttle-fix-0.13.7-8.patch >> "$log" 2>&1
-    fi
-    if [[ ${libtorrentver} =~ ^("0.13.6"|"0.13.7")$ ]]; then
-        patch -p1 < /etc/swizzin/sources/patches/rtorrent/openssl.patch >> "$log" 2>&1
-        if pkg-config --atleast-version=1.14 cppunit && [[ ${libtorrentver} == 0.13.6 ]]; then
-            patch -p1 < /etc/swizzin/sources/patches/rtorrent/cppunit-libtorrent.patch >> "$log" 2>&1
-        fi
-        if [[ ${libtorrentver} == "0.13.6" ]]; then
-            patch -p1 < /etc/swizzin/sources/patches/rtorrent/bencode-libtorrent.patch >> "$log" 2>&1
-            patch -p1 < /etc/swizzin/sources/patches/rtorrent/throttle-fix-0.13.6.patch >> "$log" 2>&1
-        fi
     fi
     ./autogen.sh >> $log 2>&1
     ./configure --prefix=/usr --enable-aligned >> $log 2>&1 || {
@@ -457,7 +417,7 @@ function build_rtorrent_old() {
     download_rtorrent
     auto_patch_rtorrent
 
-    #apply memory leak fixes to 0.9.8 branches bases only (0.9.8, UDNS) to reduce maintenance and testing
+    #apply memory leak fixes to 0.9.8
     #apply first thing to ensure compatibility with the tracker delay scrape patch by modifying higher line numbers first
     if [[ ${rtorrentver} == "0.9.8" ]]; then
         patch -p1 < /etc/swizzin/sources/patches/rtorrent/rtorrent-ml-fixes-0.9.8.patch >> "$log" 2>&1
@@ -472,12 +432,7 @@ function build_rtorrent_old() {
     patch -p1 < /etc/swizzin/sources/patches/rtorrent/scgi-fix.patch >> "$log" 2>&1
     #apply session-file-fix to all rtorrents
     patch -p1 < /etc/swizzin/sources/patches/rtorrent/session-file-fix.patch >> "$log" 2>&1
-    #use pkgconfig for cppunit if 0.9.6
     stdc=
-    if [[ ${rtorrentver} == "0.9.6" ]]; then
-        patch -p1 < /etc/swizzin/sources/patches/rtorrent/rtorrent-0.9.6.patch >> "$log" 2>&1
-        stdc="-std=c++11"
-    fi
     ./autogen.sh >> $log 2>&1
     ./configure --prefix=/usr --with-xmlrpc-c >> $log 2>&1 || {
         echo_error "Something went wrong while configuring rtorrent"

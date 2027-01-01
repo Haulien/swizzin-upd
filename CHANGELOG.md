@@ -13,6 +13,8 @@
 - ruTorrent: `box upgrade rutorrent` updates ruTorrent to the newest release (or RUTORRENT_VERSION), keeping config.php, user settings and third-party plugins
 
 ### Fixes
+- curl built for rTorrent loaded the system's older libcurl on arm64 ("undefined symbol: curl_easy_header"): /usr/local/lib now comes first for the loader on every architecture, as it already did on amd64 (upstream issues #1159, #1098)
+- Let's Encrypt with Cloudflare: `LE_CF_EMAIL` replaced the API key instead of setting the email, so unattended Cloudflare setups always failed (upstream issue #1298)
 - Deluge: upgrading from 1.x to 2.x backs up each user's Deluge data again (the check never matched)
 - `DELUGE_VERSION="master"` in the unattended example was never accepted; it now shows a 2.x series
 - Installing qBittorrent next to a Deluge that shares the system libtorrent rebuilt Deluge as "master", a version swizzin doesn't build
@@ -25,6 +27,7 @@
 - rTorrent 0.9.6 and 0.9.7, with the patches only they used. 0.15.x and 0.10.0 are no longer in the menu but can still be typed under "Other"
 
 ### Security
+- fail2ban: on systems without iptables (Debian since 10), every ban failed with "iptables: not found", so nobody was blocked; swizzin makes it ban with nftables there (upstream issue #1153)
 - libtorrent 1.2 builds (qBittorrent, Deluge) need 1.2.12 or newer, the first to validate tracker certificates by default; `box update` warns when qBittorrent was built with an older libtorrent
 - Download listings (rTorrent, Deluge, qBittorrent, Transmission): HTML, XML and SVG files are sandboxed, so a file from a torrent can't act as you on the dashboard (upstream #1318); existing installs are fixed on `box update`
 - Panel: nginx passes the Origin header through, so the panel refuses websockets opened from other sites (upstream #1317); existing installs are fixed on `box update`

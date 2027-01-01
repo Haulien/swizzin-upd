@@ -5,6 +5,7 @@
 ### New
 - rTorrent: the version menu lists the newest releases tagged on GitHub, plus "Other" to type any 0.15+ version (RTORRENT_VERSION works too). Adds the rTorrent 0.16 series.
 - qBittorrent: the menu lists every series on GitHub that the system can build (adds 5.2 and 5.3), each with its newest release, plus "Other" to type any release. For 4.4 and newer, the libtorrent, Qt and C++ requirements are read from the release's own CMake files, so new series need no script change. `QBITTORRENT_VERSION` also takes a series (e.g. `5.2`), and `latest` works again
+- `RTORRENT_VERSION` and `DELUGE_VERSION` take "latest" (the newest release and series), as `QBITTORRENT_VERSION` does
 - Version menus (rTorrent, qBittorrent, Deluge, Transmission's source) have a Cancel button that stops the install
 - Versions that were pinned are looked up at install time: Node.js follows the newest LTS that NodeSource packages (was 20, end of life since April 2026), and `box update` moves older installs to it; each app's Python gets the newest patch release of its minor version (e.g. 3.11.3 becomes 3.11.18); kepubify, mktorrent, unrar (source builds) and the ltConfig plugin use their newest releases. Deliberately pinned versions stay (Boost, xmlrpc-c, NZBHydra2's migration release, each app's Python minor and Java)
 - Deluge: the menu lists every 2.x series Deluge has released, each building its newest release (2.0 built a branch instead of a release)
@@ -44,6 +45,7 @@
 
 ### DX
 - GitHub Actions CI: lint (shfmt, shellcheck, shebangs), bash syntax, and tests for the rTorrent and ruTorrent changes
+- Full install CI ("Full install" in the Actions tab): fresh Debian 12 and Ubuntu 24.04 VMs install each app, and the key versions of rTorrent, qBittorrent and Deluge, then run `box test`; one VM per system installs everything together. Nightly and on demand
 - Release workflow: run from the Actions tab to tag a version and publish its changelog entry as a release
 - Removed the upstream label-conflicts workflow
 

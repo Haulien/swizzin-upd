@@ -252,6 +252,8 @@ FIAC
     sed 's|include /etc/nginx/apps/\*;|include /etc/nginx/apps/\*.conf;|g' -i /etc/nginx/sites-enabled/default
     echo_progress_done
 
+    nginx_sandbox_listings
+
     #TODO: This needs an if statement
     echo_progress_start "Restarting php-fpm and nginx"
     #shellcheck source=sources/functions/php
@@ -259,6 +261,46 @@ FIAC
     restart_php_fpm
     systemctl reload nginx
     echo_progress_done
+}
+
+# nginx_sandbox_listings [dir]: sandboxes script-capable files (HTML, XML, SVG...) in the download listings of
+# existing installs. The rewrites in update_nginx only run for configs missing their php block, so installs made
+# since then would otherwise never get the rule
+function nginx_sandbox_listings() {
+    local dir=${1:-/etc/nginx/apps} listing backup
+    for listing in "$dir"/{rindex,dindex,qbtindex,tmsindex}.conf; do
+        [[ -f $listing ]] || continue
+        grep -q 'Content-Security-Policy "sandbox"' "$listing" && continue
+        grep -q '^}' "$listing" || continue
+        echo_progress_start "Sandboxing HTML, XML and SVG files in $(basename "$listing" .conf)"
+        backup=$(mktemp)
+        cp -a "$listing" "$backup"
+        awk '
+            { lines[NR] = $0; if ($0 ~ /^}[ \t]*$/) last = NR }
+            END {
+                for (i = 1; i <= NR; i++) {
+                    if (i == last) {
+                        print "  # Files that a browser opens as a document able to run scripts (HTML, XML, SVG...,"
+                        print "  # following nginx'"'"'s mime.types) are sandboxed: their scripts cannot act as the"
+                        print "  # dashboard. An add_header here replaces the server'"'"'s, so those are repeated."
+                        print "  location ~* \\.(s?html?|xhtml|xml|svgz?|atom|rss|mml|kml|xspf)$ {"
+                        print "    add_header Content-Security-Policy \"sandbox\" always;"
+                        print "    add_header X-Content-Type-Options nosniff always;"
+                        print "    add_header X-Frame-Options SAMEORIGIN always;"
+                        print "  }"
+                    }
+                    print lines[i]
+                }
+            }
+        ' "$backup" > "$listing"
+        if nginx -t >> "$log" 2>&1; then
+            echo_progress_done
+        else
+            cp -a "$backup" "$listing"
+            echo_warn "nginx rejected the sandbox rule in $listing, so it was left as it was (see $log)"
+        fi
+        rm -f "$backup"
+    done
 }
 
 if [[ -f /install/.nginx.lock ]]; then update_nginx; fi

@@ -35,3 +35,13 @@ jobs:
       - uses: actions/checkout@v4
       - name: Run tests
         run: sudo bash .github/tests/rtorrent.sh
+
+  nginx:
+    name: nginx listing sandbox tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Run tests
+        run: sudo bash .github/tests/nginx.sh

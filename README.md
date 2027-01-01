@@ -34,6 +34,20 @@ Using `curl`:
 bash <(curl -sL https://raw.githubusercontent.com/Haulien/swizzin-upd/master/setup.sh) && . ~/.bashrc
 ```
 
+### Moving an existing swizzin install to this fork
+Already running swizzin? You don't need to reinstall. As root, point your install at this fork and update:
+
+```shell
+cd /etc/swizzin
+git remote set-url origin https://github.com/Haulien/swizzin-upd.git
+rm -f .dev.lock
+box update
+```
+
+From then on `box update` pulls from this fork. To get the newer rTorrent and ruTorrent, run `box upgrade rtorrent` (pick a version from the menu, or **Other** to type one) and `box upgrade rutorrent`. Each user's `.rtorrent.rc` is converted for the new version, and the old one is kept as `.rtorrent.rc.bak-<date>-<time>`.
+
+To go back to upstream swizzin, first run `box upgrade rtorrent` here and pick a version upstream offers (0.15.5 or older), so your `.rtorrent.rc` files are converted back. Then set the remote to `https://github.com/swizzin/swizzin.git` and run `box update`.
+
 ### Make sure you are root
 
 Either login directly as root or elevate to root with proper login settings with either `su -` or `sudo -i`.

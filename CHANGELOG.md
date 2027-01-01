@@ -7,7 +7,8 @@
 - ruTorrent: `box upgrade rutorrent` updates ruTorrent to the newest release (or RUTORRENT_VERSION), keeping config.php, user settings and third-party plugins
 
 ### Fixes
-- rTorrent: `.rtorrent.rc` is converted to the commands of the installed version (0.16 renamed or removed some), with a dated backup of the old file
+- rTorrent: `.rtorrent.rc` is converted to the commands of the installed version (0.16 renamed or removed some, including old names such as `bind`, `ip` and `dht`), with a dated backup of the old file
+- rTorrent: `box upgrade rtorrent` makes sure the old rTorrent has quit before starting the new one (the unit's KillMode=none left it running, so the new version exited at once)
 
 ### Fork
 - First release of this personal fork of swizzin, based on upstream 3.15.0

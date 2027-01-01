@@ -82,6 +82,28 @@ check "0.15.5: old port commands back" grep -q '^network.port_range.set = 40000-
 check "0.15.5: old encryption command back" grep -qx 'encryption = allow_incoming,try_outgoing,enable_retry' "$rc"
 check "0.15.5: second backup made" test "$(find "/home/$u" -name '.rtorrent.rc.bak-*' | wc -l)" -eq 2
 
+# Old names a user may have added: 0.16 only accepts them in deprecated mode
+fakever=0.16.29
+cat >"$rc" <<'RC'
+bind = 0.0.0.0
+ip = 203.0.113.5
+dht = disable
+max_memory_usage = 2G
+proxy_address = 127.0.0.1:3128
+network.http.max_open.set = 50
+throttle.ip = slow,10.0.0.1
+network.port_open.set = yes
+encoding.add = UTF-8
+RC
+rtorrent_rc_convert "$u" nobackup >/dev/null
+check "0.16.29: bind renamed" grep -qx 'network.bind_address.set = 0.0.0.0' "$rc"
+check "0.16.29: ip renamed" grep -qx 'network.local_address.set = 203.0.113.5' "$rc"
+check "0.16.29: dht renamed" grep -qx 'dht.mode.set = disable' "$rc"
+check "0.16.29: max_memory_usage renamed" grep -qx 'pieces.memory.max.set = 2G' "$rc"
+check "0.16.29: proxy_address renamed" grep -qx 'network.proxy.http.set = 127.0.0.1:3128' "$rc"
+check "0.16.29: network.http.max_open renamed" grep -qx 'network.http.max_total_connections.set = 50' "$rc"
+check "0.16.29: removed no-op commands dropped" eval "! grep -qE '^(throttle\.ip|network\.port_open|encoding\.add)' '$rc'"
+
 cp /tmp/original.rc "$rc"
 rtorrent_rc_convert "$u" nobackup >/dev/null
 check "nobackup: no backup made" test "$(find "/home/$u" -name '.rtorrent.rc.bak-*' | wc -l)" -eq 2

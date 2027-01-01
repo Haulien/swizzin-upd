@@ -66,5 +66,16 @@ fi
 for u in "${users[@]}"; do
     if grep -q localhost /home/$u/.rtorrent.rc; then sed -i 's/localhost/127.0.0.1/g' /home/$u/.rtorrent.rc; fi
     rtorrent_rc_convert "$u"
-    systemctl try-restart rtorrent@${u}
+    # The unit's KillMode=none leaves rtorrent running after a stop or restart, so the old version would keep its
+    # session and ports and the new one would exit at once: ask it to save and quit, and make sure it has gone
+    if systemctl is-active -q rtorrent@${u} || pgrep -u "$u" -x rtorrent > /dev/null; then
+        systemctl stop rtorrent@${u} >> $log 2>&1
+        pkill -INT -u "$u" -x rtorrent
+        for _ in {1..30}; do
+            pgrep -u "$u" -x rtorrent > /dev/null || break
+            sleep 1
+        done
+        pkill -KILL -u "$u" -x rtorrent && echo_warn "rTorrent of $u did not quit within 30 seconds and was killed"
+        systemctl start rtorrent@${u}
+    fi
 done

@@ -160,9 +160,19 @@ function rtorrent_rc_convert() {
             -e 's/^(\s*)protocol\.encryption\.set\s*=\s*allow\s*$/\1encryption = allow_incoming,try_outgoing,enable_retry/')
     fi
     if _rtorrent_installed_atleast 0.16; then
+        # The old names 0.16 only accepts with method.use_deprecated (rtorrent's src/main.cc), and the removed
+        # encoding.add. The new names also work on older versions, so a downgrade needs no reverse rule for these
         e+=(-e 's/\b(schedule|execute)2(\s*=)/\1\2/g'
             -e 's/\bschedule_remove2\b/schedule.remove/g'
-            -e '/^\s*(encoding\.add|trackers\.use_udp\.set)\b/d')
+            -e 's/^(\s*)bind(\s*=)/\1network.bind_address.set\2/'
+            -e 's/^(\s*)ip(\s*=)/\1network.local_address.set\2/'
+            -e 's/^(\s*)dht(\s*=)/\1dht.mode.set\2/'
+            -e 's/^(\s*)proxy_address(\s*=)/\1network.proxy.http.set\2/'
+            -e 's/^(\s*)max_memory_usage(\s*=)/\1pieces.memory.max.set\2/'
+            -e 's/^(\s*)key_layout(\s*=)/\1keys.layout.set\2/'
+            -e 's/^(\s*)torrent_list_layout(\s*=)/\1ui.torrent_list.layout.set\2/'
+            -e 's/\bnetwork\.http\.max_open(\.set)?\b/network.http.max_total_connections\1/g'
+            -e '/^\s*(encoding\.add|trackers\.use_udp\.set|throttle\.ip|network\.port_open(\.set)?)\s*=/d')
     else
         e+=(-e 's/\bschedule\.remove\b/schedule_remove2/g')
     fi

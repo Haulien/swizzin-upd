@@ -85,7 +85,7 @@ check "0.15.5: second backup made" test "$(find "/home/$u" -name '.rtorrent.rc.b
 # Old names a user may have added: 0.16 only accepts them in deprecated mode
 fakever=0.16.29
 cat >"$rc" <<'RC'
-bind = 0.0.0.0
+bind = 203.0.113.9
 ip = 203.0.113.5
 dht = disable
 max_memory_usage = 2G
@@ -96,13 +96,61 @@ network.port_open.set = yes
 encoding.add = UTF-8
 RC
 rtorrent_rc_convert "$u" nobackup >/dev/null
-check "0.16.29: bind renamed" grep -qx 'network.bind_address.set = 0.0.0.0' "$rc"
+check "0.16.29: bind renamed" grep -qx 'network.bind_address.set = 203.0.113.9' "$rc"
 check "0.16.29: ip renamed" grep -qx 'network.local_address.set = 203.0.113.5' "$rc"
 check "0.16.29: dht renamed" grep -qx 'dht.mode.set = disable' "$rc"
 check "0.16.29: max_memory_usage renamed" grep -qx 'pieces.memory.max.set = 2G' "$rc"
 check "0.16.29: proxy_address renamed" grep -qx 'network.proxy.http.set = 127.0.0.1:3128' "$rc"
 check "0.16.29: network.http.max_open renamed" grep -qx 'network.http.max_total_connections.set = 50' "$rc"
 check "0.16.29: removed no-op commands dropped" eval "! grep -qE '^(throttle\.ip|network\.port_open|encoding\.add)' '$rc'"
+
+# Wildcard bind addresses, in any spelling, are commented out on 0.16; real addresses are kept
+binds_rc() {
+    cat <<'RC'
+bind = 0.0.0.0
+bind=0
+network.bind_address.set = ::
+network.bind_address.set = [::]
+network.bind_address.set = "0.0.0.0"
+network.bind_address.set = '::0'
+network.bind_address.set = 0:0:0:0:0:0:0:0
+network.bind_address.set = 0000::
+  network.bind_address.set   =   0.0
+network.bind_address.set =
+network.bind_address.set = 203.0.113.5
+network.bind_address.set = 2001:db8::1
+network.bind_address.set = 10.0.0.0
+network.bind_address.set = 0:0:0:0:0:0:0:0:0
+network.bind_address.set = :::
+network.bind_address.set = myhost.example
+network.bind_address.set = (cat,(system.env,BIND))
+network.bind_address.ipv4.set = 0.0.0.0
+RC
+}
+kept_binds='network.bind_address.set = 203.0.113.5
+network.bind_address.set = 2001:db8::1
+network.bind_address.set = 10.0.0.0
+network.bind_address.set = 0:0:0:0:0:0:0:0:0
+network.bind_address.set = :::
+network.bind_address.set = myhost.example
+network.bind_address.set = (cat,(system.env,BIND))
+network.bind_address.ipv4.set = 0.0.0.0'
+for awk_impl in mawk gawk; do
+    command -v "$awk_impl" >/dev/null || continue
+    binds_rc >"$rc"
+    (
+        awk() { command "$awk_impl" "$@"; }
+        rtorrent_rc_convert "$u" nobackup >/dev/null
+    )
+    check "0.16.29 ($awk_impl): wildcard binds commented out" test "$(grep -c '^# network.bind_address.set\|^# bind\|^#   network' "$rc")" -eq 10
+    check "0.16.29 ($awk_impl): real bind addresses kept" test "$(grep -v '^#' "$rc")" == "$kept_binds"
+    check "0.16.29 ($awk_impl): second run changes nothing" eval "cp '$rc' /tmp/binds.once; (awk() { command $awk_impl \"\$@\"; }; rtorrent_rc_convert '$u' nobackup >/dev/null); cmp -s '$rc' /tmp/binds.once"
+done
+fakever=0.15.5
+binds_rc >"$rc"
+rtorrent_rc_convert "$u" nobackup >/dev/null
+check "0.15.5: bind addresses left alone" test "$(grep -c '^#' "$rc")" -eq 0
+fakever=0.16.29
 
 cp /tmp/original.rc "$rc"
 rtorrent_rc_convert "$u" nobackup >/dev/null

@@ -144,6 +144,44 @@ function _rtorrent_installed_atleast() {
     dpkg --compare-versions "${version:-0}" ge "$1"
 }
 
+# Filter for an .rtorrent.rc on 0.16 or newer: comments out a bind address that is a wildcard, in any spelling
+# (0.0.0.0, 0, ::, [::], 0:0:0:0:0:0:0:0, quoted, empty...). Before 0.16 it meant "any address"; from 0.16 an
+# IPv4 wildcard turns IPv6 off and an IPv6 one limits rTorrent to IPv6, while no bind address uses both.
+# Real addresses, hostnames and commands are left alone
+function _rtorrent_rc_unbind_any() {
+    awk '
+        function is_any(v, n, i, g, groups) {
+            gsub(/^[ \t]+|[ \t]+$/, "", v)
+            if (v ~ /^".*"$/ || v ~ /^\x27.*\x27$/) v = substr(v, 2, length(v) - 2)
+            gsub(/^[ \t]+|[ \t]+$/, "", v)
+            if (v ~ /^\[.*\]$/) v = substr(v, 2, length(v) - 2)
+            if (v == "") return 1
+            if (v ~ /^0+(\.0+)?(\.0+)?(\.0+)?$/) return 1
+            if (v !~ /^[0:]+$/ || v !~ /:/) return 0
+            # An all-zero IPv6 address: at most one "::", at most 8 groups (exactly 8 without "::"), 4 digits each
+            if (gsub(/::/, "&", v) > 1 || v ~ /:::/) return 0
+            n = split(v, g, ":")
+            groups = 0
+            for (i = 1; i <= n; i++) {
+                if (length(g[i]) > 4) return 0
+                if (g[i] != "") groups++
+            }
+            if (v ~ /::/) return groups <= 7
+            return groups == 8 && v !~ /^:|:$/
+        }
+        /^[ \t]*(bind|network\.bind_address\.set)[ \t]*=/ {
+            value = $0
+            sub(/^[^=]*=/, "", value)
+            if (is_any(value)) {
+                print "# swizzin: a wildcard bind address limits rTorrent 0.16 to IPv4 or IPv6 only; unset, it uses both"
+                print "# " $0
+                next
+            }
+        }
+        { print }
+    '
+}
+
 # rtorrent_rc_convert <user> [nobackup]: rewrites the user's ~/.rtorrent.rc for the installed rTorrent.
 # 0.16 renamed or removed some commands, and a downgrade needs the old names back. When anything changes, the old
 # file is kept as ~/.rtorrent.rc.bak-<date>-<time> unless nobackup is given (for a file swizzin has just written)
@@ -178,7 +216,9 @@ function rtorrent_rc_convert() {
     fi
 
     new=$(mktemp) || return 1
-    sed -E "${e[@]}" "$rc" > "$new" || {
+    local filter=cat
+    _rtorrent_installed_atleast 0.16 && filter=_rtorrent_rc_unbind_any
+    sed -E "${e[@]}" "$rc" | "$filter" > "$new" || {
         rm -f "$new"
         echo_warn "Could not convert $rc for the installed rTorrent"
         return 1

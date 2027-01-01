@@ -8,6 +8,7 @@
 
 ### Fixes
 - rTorrent: `.rtorrent.rc` is converted to the commands of the installed version (0.16 renamed or removed some, including old names such as `bind`, `ip` and `dht`), with a dated backup of the old file
+- rTorrent: on 0.16, a wildcard bind address (`0.0.0.0`, `::` or any other spelling) is commented out: it turned IPv6 off, or IPv4, where before 0.16 it meant any address
 - rTorrent: `box upgrade rtorrent` makes sure the old rTorrent has quit before starting the new one (the unit's KillMode=none left it running, so the new version exited at once)
 
 ### Fork

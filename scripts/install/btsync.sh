@@ -18,7 +18,6 @@
 #   under the GPL along with build & install instructions.
 #
 MASTER=$(cut -d: -f1 < /root/.master.info)
-BTSYNCIP=$(ip route get 1 | sed -n 's/^.*src \([0-9.]*\) .*$/\1/p')
 
 function _installBTSync1() {
     echo "deb [signed-by=/usr/share/keyrings/btsync-archive-keyring.gpg] http://linux-packages.resilio.com/resilio-sync/deb resilio-sync non-free" > /etc/apt/sources.list.d/btsync.list
@@ -45,7 +44,7 @@ function _installBTSync5() {
 
     "webui" :
     {
-        "listen" : "${BTSYNCIP}:8888"
+        "listen" : "127.0.0.1:8888"
     }
 }
 RSCONF
@@ -82,3 +81,8 @@ _installBTSync6
 echo_progress_done "Started"
 
 echo_success "BTSync installed"
+# The web UI asks its first visitor to choose the login, so it only listens on this server
+echo_info "Resilio Sync's web UI only listens on this server (127.0.0.1:8888), so nobody else can claim it before you
+set its login. Reach it through an SSH tunnel from your own computer:
+    ssh -L 8888:127.0.0.1:8888 ${MASTER}@<this server>
+then open http://127.0.0.1:8888 in your browser."

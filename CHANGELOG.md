@@ -9,7 +9,15 @@
 ### Fixes
 - rTorrent: `.rtorrent.rc` is converted to the commands of the installed version (0.16 renamed or removed some, including old names such as `bind`, `ip` and `dht`), with a dated backup of the old file
 - rTorrent: on 0.16, a wildcard bind address (`0.0.0.0`, `::` or any other spelling) is commented out: it turned IPv6 off, or IPv4, where before 0.16 it meant any address
-- rTorrent: `box upgrade rtorrent` makes sure the old rTorrent has quit before starting the new one (the unit's KillMode=none left it running, so the new version exited at once)
+- rTorrent: `box upgrade rtorrent` and `box update` make sure the old rTorrent has quit before starting the new one (the unit's KillMode=none left it running, so the new version exited at once)
+
+### Security
+- Download listings (rTorrent, Deluge, qBittorrent, Transmission): HTML, XML and SVG files are sandboxed, so a file from a torrent can't act as you on the dashboard (upstream #1318); existing installs are fixed on `box update`
+- Panel: nginx passes the Origin header through, so the panel refuses websockets opened from other sites (upstream #1317); existing installs are fixed on `box update`
+- rTorrent builds no longer install dstat, which on Ubuntu 24.04 starts Performance Co-Pilot's network services (upstream #1319); `box update` warns where they run
+- fail2ban is started if it had failed before rsyslog was installed (Debian 12)
+- Resilio Sync: the web UI of new installs listens on localhost only (based on upstream #1081); `box update` warns about public ones
+- qBittorrent 4.6.7: the SSL errors patch ships with swizzin and the build stops if it doesn't apply (it was fetched in a way that could silently apply nothing)
 
 ### Fork
 - First release of this personal fork of swizzin, based on upstream 3.15.0

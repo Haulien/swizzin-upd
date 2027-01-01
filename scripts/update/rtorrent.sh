@@ -1,4 +1,6 @@
 #!/bin/bash
+#shellcheck source=sources/functions/rtorrent
+. /etc/swizzin/sources/functions/rtorrent
 users=($(cut -d: -f1 < /etc/htpasswd))
 
 for u in "${users[@]}"; do
@@ -23,10 +25,13 @@ for u in "${users[@]}"; do
         fi
     fi
     if [[ $restart = 1 ]]; then
+        # The lines added above use names that rTorrent 0.16 only accepts in deprecated mode
+        rtorrent_rc_convert "$u"
         echo_progress_start "Restarting rtorrent for ${u} after config update"
-        systemctl try-restart rtorrent@${u}
+        rtorrent_restart_user "$u"
         echo_progress_done
     fi
+    restart=
     # Check if rTorrent using outdated/insecure scgi bind
     if [[ -f /etc/nginx/apps/${u}.scgi.conf ]]; then
         if grep -q "scgi_pass 127.0.0.1" /etc/nginx/apps/${u}.scgi.conf; then
@@ -56,3 +61,11 @@ for u in "${users[@]}"; do
         fi
     fi
 done
+
+# Compiling rTorrent used to install dstat, which on Ubuntu 24.04 comes from Performance Co-Pilot and starts its
+# network services on every address. swizzin no longer installs it, but leaves a box's packages alone
+if [[ -f /install/.rtorrent.lock ]] && dpkg -s dstat > /dev/null 2>&1 && systemctl is-active -q pmcd 2> /dev/null; then
+    echo_warn "Performance Co-Pilot (pmcd, pmproxy, pmlogger) is running, listening on ports 44321-44323 and 4330.
+swizzin installed it with dstat when compiling rTorrent, and nothing in swizzin uses it.
+If you don't use it yourself, remove it with: apt-get purge dstat pcp && apt-get autoremove"
+fi

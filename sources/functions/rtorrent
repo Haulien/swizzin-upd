@@ -237,6 +237,24 @@ function rtorrent_rc_convert() {
     rm -f "$new"
 }
 
+# rtorrent_restart_user <user> [always]: restarts the user's rTorrent if it is running (or starts it with
+# "always"). The unit's KillMode=none leaves rtorrent running after a stop or restart, so the old process would keep
+# its session and ports and the new one would exit at once: this asks it to save and quit, and makes sure it has
+# gone first. From 0.16 the process is named after its main thread, rtorrent-main
+function rtorrent_restart_user() {
+    local u=$1
+    if [[ ${2:-} == always ]] || systemctl is-active -q "rtorrent@${u}" || pgrep -u "$u" '^rtorrent(-main)?$' > /dev/null; then
+        systemctl stop "rtorrent@${u}" >> "$log" 2>&1
+        pkill -INT -u "$u" '^rtorrent(-main)?$'
+        for _ in {1..30}; do
+            pgrep -u "$u" '^rtorrent(-main)?$' > /dev/null || break
+            sleep 1
+        done
+        pkill -KILL -u "$u" '^rtorrent(-main)?$' && echo_warn "rTorrent of $u did not quit within 30 seconds and was killed"
+        systemctl start "rtorrent@${u}"
+    fi
+}
+
 function depends_rtorrent() {
     if [[ ! $rtorrentver == repo ]]; then
         APT='subversion dos2unix bc screen zip unzip sysstat build-essential comerr-dev

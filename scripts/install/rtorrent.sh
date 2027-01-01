@@ -45,6 +45,7 @@ execute = {sh,-c,/usr/bin/php /srv/rutorrent/php/initplugins.php ${user} &}
 # -- END HERE --
 EOF
     chown ${user}:${user} -R /home/${user}/.rtorrent.rc
+    rtorrent_rc_convert "${user}" nobackup
 }
 
 function _makedirs() {

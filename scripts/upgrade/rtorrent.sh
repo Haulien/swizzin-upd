@@ -65,5 +65,6 @@ fi
 
 for u in "${users[@]}"; do
     if grep -q localhost /home/$u/.rtorrent.rc; then sed -i 's/localhost/127.0.0.1/g' /home/$u/.rtorrent.rc; fi
+    rtorrent_rc_convert "$u"
     systemctl try-restart rtorrent@${u}
 done

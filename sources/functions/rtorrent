@@ -137,6 +137,56 @@ function configure_rtorrent() {
     fi
 }
 
+# True when the installed rtorrent package (built or from apt) is at least version $1
+function _rtorrent_installed_atleast() {
+    local version
+    version=$(dpkg-query -W -f='${Version}' rtorrent 2> /dev/null)
+    dpkg --compare-versions "${version:-0}" ge "$1"
+}
+
+# rtorrent_rc_convert <user> [nobackup]: rewrites the user's ~/.rtorrent.rc for the installed rTorrent.
+# 0.16 renamed or removed some commands, and a downgrade needs the old names back. When anything changes, the old
+# file is kept as ~/.rtorrent.rc.bak-<date>-<time> unless nobackup is given (for a file swizzin has just written)
+function rtorrent_rc_convert() {
+    local u=$1 rc="/home/$1/.rtorrent.rc" new backup e=()
+    [[ -f $rc ]] || return 0
+
+    if _rtorrent_installed_atleast 0.16.18; then
+        e+=(-e 's/\bnetwork\.port_(range|random)\.set\b/network.listen.port.\1.set/g'
+            -e 's/^(\s*)port_random\b/\1network.listen.port.random.set/'
+            -e 's/^(\s*)encryption\s*=\s*allow_incoming,try_outgoing,enable_retry\s*$/\1protocol.encryption.set = allow/')
+    else
+        e+=(-e 's/\bnetwork\.listen\.port\.(range|random)\.set\b/network.port_\1.set/g'
+            -e 's/^(\s*)protocol\.encryption\.set\s*=\s*allow\s*$/\1encryption = allow_incoming,try_outgoing,enable_retry/')
+    fi
+    if _rtorrent_installed_atleast 0.16; then
+        e+=(-e 's/\b(schedule|execute)2(\s*=)/\1\2/g'
+            -e 's/\bschedule_remove2\b/schedule.remove/g'
+            -e '/^\s*(encoding\.add|trackers\.use_udp\.set)\b/d')
+    else
+        e+=(-e 's/\bschedule\.remove\b/schedule_remove2/g')
+    fi
+
+    new=$(mktemp) || return 1
+    sed -E "${e[@]}" "$rc" > "$new" || {
+        rm -f "$new"
+        echo_warn "Could not convert $rc for the installed rTorrent"
+        return 1
+    }
+    if cmp -s "$rc" "$new"; then
+        rm -f "$new"
+        return 0
+    fi
+    if [[ $2 != nobackup ]]; then
+        backup="$rc.bak-$(date +%Y%m%d-%H%M%S)"
+        cp -a "$rc" "$backup"
+        echo_info "Converted $rc for the installed rTorrent, the old one is at $backup"
+    fi
+    # Write in place so the file keeps its owner and permissions
+    cat "$new" > "$rc"
+    rm -f "$new"
+}
+
 function depends_rtorrent() {
     if [[ ! $rtorrentver == repo ]]; then
         APT='subversion dos2unix bc screen zip unzip sysstat build-essential comerr-dev

@@ -87,6 +87,18 @@ dependencies="whiptail git sudo curl wget lsof rsyslog fail2ban apache2-utils vn
 
 apt_install "${dependencies[@]}"
 
+# Without rsyslog, Debian 12 has no /var/log/auth.log and fail2ban's sshd jail stops it from starting. Now that
+# rsyslog is installed, start a fail2ban that had failed, so the box isn't left without brute-force protection
+if systemctl is-enabled -q fail2ban 2> /dev/null && ! systemctl is-active -q fail2ban; then
+    echo_progress_start "Starting fail2ban"
+    systemctl restart rsyslog >> "${log}" 2>&1
+    if systemctl restart fail2ban >> "${log}" 2>&1 && sleep 2 && systemctl is-active -q fail2ban; then
+        echo_progress_done "fail2ban is running"
+    else
+        echo_warn "fail2ban is enabled but won't start: check 'systemctl status fail2ban' and 'fail2ban-client -t'"
+    fi
+fi
+
 #shellcheck source=sources/functions/gcc
 . /etc/swizzin/sources/functions/gcc
 GCC_Jammy_Upgrade

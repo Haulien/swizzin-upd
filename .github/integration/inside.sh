@@ -8,6 +8,8 @@ set -uo pipefail
 integration=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$integration/../.." && pwd)
 export DEBIAN_FRONTEND=noninteractive
+# No terminal here: swizzin sizes its messages with tput, which prints nothing useful without these
+export TERM=xterm COLUMNS=160
 failed=()
 
 group() { echo "::group::$*"; }
@@ -47,7 +49,7 @@ fi
 endgroup
 
 echo
-echo "Installed apps: $(ls /install 2>/dev/null | sed -E 's/^\.(.*)\.lock$/\1/' | tr '\n' ' ')"
+echo "Installed apps: $(ls -A /install 2>/dev/null | sed -nE 's/^\.(.*)\.lock$/\1/p' | tr '\n' ' ')"
 if ((${#failed[@]})); then
     echo "Failed: ${failed[*]}"
     exit 1

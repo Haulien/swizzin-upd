@@ -73,7 +73,8 @@ EOF
 fetch_logs() {
     mkdir -p "$repo/vm-logs"
     cp "$work/console.log" "$repo/vm-logs/console.log" 2>/dev/null
-    vm_ssh 'tar czf - -C /root logs 2> /dev/null' 2>/dev/null | tar xzf - -C "$repo/vm-logs" 2>/dev/null
+    # Artifact names can't contain colons, which swizzin's test logs have (tests-2027.01.01-15:06:23.txt)
+    vm_ssh 'tar czf - -C /root logs 2>/dev/null' 2>/dev/null | tar xzf - -C "$repo/vm-logs" --transform 's/:/-/g' 2>/dev/null
     return 0
 }
 

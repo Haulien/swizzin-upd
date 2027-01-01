@@ -47,6 +47,8 @@ check "set_rtorrent_version 0.16.29" test $? -eq 0
 check "set_rtorrent_version accepts a v prefix" test $? -eq 0
 (set_rtorrent_version 0.9.8 && [[ $rtorrentver == 0.9.8 && $libtorrentver == 0.13.8 ]]) >/dev/null
 check "set_rtorrent_version 0.9.8 keeps its old libtorrent" test $? -eq 0
+(set_rtorrent_version latest && [[ $rtorrentver == "$(_rtorrent_github_versions | head -n 1)" ]]) >/dev/null
+check "set_rtorrent_version latest means the newest release" test $? -eq 0
 (set_rtorrent_version 0.15.5 && [[ $rtorrentver == 0.15.5 && $libtorrentver == 0.15.5 ]]) >/dev/null
 check "set_rtorrent_version 0.15.5 (typed under Other)" test $? -eq 0
 (set_rtorrent_version 0.10.0 && [[ $rtorrentver == 0.10.0 && $libtorrentver == 0.14.0 ]]) >/dev/null

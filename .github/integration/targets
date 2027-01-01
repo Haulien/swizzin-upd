@@ -1,0 +1,69 @@
+# What the full install CI tests: one job per line, each on a fresh VM of every OS.
+# name | apps installed in order with box install | settings (space-separated VAR=value)
+#
+# Not tested, as they can't work on a CI runner:
+#   letsencrypt - needs a real domain pointing at the server
+#   duckdns     - needs a duckdns.org account and token
+#   quota       - needs a disk mounted with quota options
+#   xmrig       - a cryptocurrency miner, not allowed on GitHub's runners
+#
+# The torrent clients, with their key versions
+rtorrent-latest      | rtorrent rutorrent      | RTORRENT_VERSION=latest
+rtorrent-0.9.8       | rtorrent rutorrent      | RTORRENT_VERSION=0.9.8
+rtorrent-repo        | rtorrent rutorrent      | RTORRENT_VERSION=repo
+qbittorrent-latest   | qbittorrent             | QBITTORRENT_VERSION=latest
+qbittorrent-4.6      | qbittorrent             | QBITTORRENT_VERSION=4.6
+qbittorrent-4.3      | qbittorrent             | QBITTORRENT_VERSION=4.3
+qbittorrent-repo     | qbittorrent             | QBITTORRENT_VERSION=repo
+deluge-latest        | deluge                  | DELUGE_VERSION=latest
+deluge-2.0           | deluge                  | DELUGE_VERSION=2.0.x
+deluge-repo          | deluge                  | DELUGE_VERSION=repo
+transmission         | transmission            | TRANSMISSION_SOURCE=Repo
+flood                | rtorrent flood          | RTORRENT_VERSION=latest
+# Everything else, with its default options
+airsonic             | airsonic                |
+autobrr              | autobrr                 |
+bazarr               | bazarr                  |
+btsync               | btsync                  |
+calibre              | calibre                 |
+calibrecs            | calibre calibrecs       |
+calibreweb           | calibre calibreweb      |
+emby                 | emby                    |
+ffmpeg               | ffmpeg                  |
+filebrowser          | filebrowser             |
+jackett              | jackett                 |
+jellyfin             | jellyfin                |
+jfago                | jellyfin jfago          |
+librespeed           | librespeed              |
+lidarr               | lidarr                  |
+lounge               | lounge                  |
+medusa               | medusa                  |
+mylar                | mylar                   |
+navidrome            | ffmpeg navidrome        |
+netdata              | netdata                 |
+netronome            | netronome               |
+nextcloud            | nextcloud               |
+nzbget               | nzbget                  |
+nzbhydra             | nzbhydra                |
+ombi                 | ombi                    |
+organizr             | organizr                |
+panel                | panel                   |
+plex                 | plex                    |
+prowlarr             | prowlarr                |
+quassel              | quassel                 |
+qui                  | qui                     |
+radarr               | radarr                  |
+rapidleech           | rapidleech              |
+rclone               | rclone                  |
+sabnzbd              | sabnzbd                 |
+shellinabox          | shellinabox             |
+sickchill            | sickchill               |
+sickgear             | sickgear                |
+sonarr               | sonarr                  |
+syncthing            | syncthing               |
+tautulli             | tautulli                |
+vsftpd               | vsftpd                  |
+webmin               | webmin                  |
+wireguard            | wireguard               |
+x2go                 | x2go                    |
+znc                  | znc                     |

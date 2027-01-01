@@ -78,6 +78,11 @@ pick whiptail_deluge DELUGE_VERSION cancel >/dev/null
 check "Cancel stops" test $? -ne 0
 pick whiptail_deluge DELUGE_VERSION 'Deluge 9.9' >/dev/null
 check "an unknown answer stops" test $? -ne 0
+newest_deluge=$(deluge_series | head -n 1)
+check "DELUGE_VERSION=latest builds the newest release (${newest_deluge#* })" test "$(
+    DELUGE_VERSION=latest LIBTORRENT_VERSION= deluge_version_info >/dev/null 2>&1
+    echo "${deluge_git_branch:-}"
+)" == "deluge-${newest_deluge#* }"
 (DELUGE_VERSION=1.3-stable LIBTORRENT_VERSION= deluge_version_info) >/dev/null 2>&1
 check "DELUGE_VERSION=1.3-stable is refused" test $? -ne 0
 check "DELUGE_VERSION=2.1.x builds deluge-2.1.1" test "$(

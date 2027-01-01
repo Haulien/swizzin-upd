@@ -85,6 +85,11 @@ function deluge_series() {
 }
 
 function deluge_version_info() {
+    # "latest" is the newest series Deluge has released
+    if [[ $DELUGE_VERSION == latest ]]; then
+        DELUGE_VERSION="$(deluge_series | head -n 1 | cut -d' ' -f1).x"
+        export DELUGE_VERSION
+    fi
     case $DELUGE_VERSION in
         2.[0-9]*.x)
             # Every 2.x series builds the same way: only the release to build differs, its newest one

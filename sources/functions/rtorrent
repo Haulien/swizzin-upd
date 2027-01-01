@@ -56,6 +56,11 @@ function whiptail_rtorrent() {
 
 function set_rtorrent_version() {
     case $1 in
+        latest)
+            # The newest release on GitHub
+            set_rtorrent_version "$(_rtorrent_github_versions | head -n 1)"
+            ;;
+
         0.9.8 | '0.9.8')
             export rtorrentver='0.9.8'
             export libtorrentver='0.13.8'

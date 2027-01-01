@@ -61,6 +61,26 @@ swizzin     ALL = (ALL) NOPASSWD: CMNDS, SYSDCMNDS
 EOSUD
     fi
 
+    # nginx used to strip the Origin header, so the panel's Socket.IO server accepted websocket handshakes opened
+    # from any site. Pass it through, with X-Forwarded-Host keeping the port Socket.IO compares it with
+    panelconf=/etc/nginx/apps/panel.conf
+    if [[ -f $panelconf ]] && grep -qE '^\s*proxy_set_header\s+Origin\s+""\s*;' "$panelconf"; then
+        echo_progress_start "Letting the panel refuse websockets opened from other sites"
+        cp -a "$panelconf" /tmp/panel.conf.bak
+        sed -i -E \
+            -e '/^\s*proxy_set_header\s+Origin\s+""\s*;/d' \
+            -e 's/^(\s*proxy_set_header\s+X-Forwarded-Host\s+)\$host\s*;/\1$http_host;/' \
+            "$panelconf"
+        if nginx -t >> "$log" 2>&1; then
+            systemctl reload nginx
+            echo_progress_done
+        else
+            cp -a /tmp/panel.conf.bak "$panelconf"
+            echo_warn "nginx rejected the new panel config, so it was left as it was (see $log)"
+        fi
+        rm -f /tmp/panel.conf.bak
+    fi
+
     if grep -q -E "swizzin.*/bin/sh" /etc/passwd; then
         echo_progress_start "Removing shell access for panel"
         usermod swizzin -s /usr/sbin/nologin

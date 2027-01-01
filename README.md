@@ -24,12 +24,12 @@ You can see what that looks like here:
 
 Using `wget`:
 ```shell
-bash <(wget -qO - s5n.sh) && . ~/.bashrc
+bash <(wget -qO - https://raw.githubusercontent.com/Haulien/swizzin-upd/master/setup.sh) && . ~/.bashrc
 ```
 
 Using `curl`:
 ```shell
-bash <(curl -sL s5n.sh) && . ~/.bashrc
+bash <(curl -sL https://raw.githubusercontent.com/Haulien/swizzin-upd/master/setup.sh) && . ~/.bashrc
 ```
 
 ### Make sure you are root
@@ -58,12 +58,12 @@ sudo bash swizzin/setup.sh --local
 
 Want to specify the user and their password? And the packages to have installed? Use the `--user` and `--pass` flags, and add packages as arguments!
 ```bash
-bash <(curl -sL git.io/swizzin) --unattend qbittorrent nginx panel --user tester --pass test1234
+bash <(curl -sL https://raw.githubusercontent.com/Haulien/swizzin-upd/master/setup.sh) --unattend qbittorrent nginx panel --user tester --pass test1234
 ```
 
 Want something a bit more complex, specify package install variables, don't want a super long command to type, and store the configuration? Use the `--env` flag with your custom `env` file! (see the [unattended.example.env](unattended.example.env) file for an example)
 ```bash
-bash <(curl -sL git.io/swizzin) --env /path/to/your/env/file/here.env
+bash <(curl -sL https://raw.githubusercontent.com/Haulien/swizzin-upd/master/setup.sh) --env /path/to/your/env/file/here.env
 ```
 
 ### Supported Operating Systems

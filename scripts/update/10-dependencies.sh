@@ -87,6 +87,22 @@ dependencies="whiptail git sudo curl wget lsof rsyslog fail2ban apache2-utils vn
 
 apt_install "${dependencies[@]}"
 
+# fail2ban bans with iptables by default, which Debian doesn't install since it moved to nftables: every ban failed
+# ("iptables: not found") and nobody was blocked. Ban with nftables where iptables is missing
+f2b_banaction=/etc/fail2ban/jail.d/00-swizzin-banaction.local
+if [[ -d /etc/fail2ban/jail.d ]] && ! command -v iptables > /dev/null 2>&1 && [[ ! -f $f2b_banaction ]]; then
+    command -v nft > /dev/null 2>&1 || apt_install nftables
+    echo_progress_start "Making fail2ban ban with nftables"
+    cat > "$f2b_banaction" << 'F2B'
+# Written by swizzin: this system has no iptables, fail2ban's default
+[DEFAULT]
+banaction = nftables-multiport
+banaction_allports = nftables-allports
+F2B
+    systemctl is-active -q fail2ban && { fail2ban-client reload >> "${log}" 2>&1 || systemctl restart fail2ban >> "${log}" 2>&1; }
+    echo_progress_done
+fi
+
 # Without rsyslog, Debian 12 has no /var/log/auth.log and fail2ban's sshd jail stops it from starting. Now that
 # rsyslog is installed, start a fail2ban that had failed, so the box isn't left without brute-force protection
 if systemctl is-enabled -q fail2ban 2> /dev/null && ! systemctl is-active -q fail2ban; then

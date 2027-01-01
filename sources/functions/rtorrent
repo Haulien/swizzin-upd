@@ -4,13 +4,35 @@ export distribution=$(lsb_release -is)
 export release=$(lsb_release -rs)
 export codename=$(lsb_release -cs)
 
+# Modern versions (0.15 and up) share one build path and use matching libtorrent version numbers
+function _rtorrent_is_modern() {
+    [[ $1 =~ ^0\.(1[5-9]|[2-9][0-9])\.[0-9]+$ ]]
+}
+
+# Lists modern versions tagged on GitHub in both rakshasa/rtorrent and rakshasa/libtorrent, newest first
+function _rtorrent_github_versions() {
+    local rt lt
+    rt=$(timeout 20 git ls-remote --tags https://github.com/rakshasa/rtorrent.git 2> /dev/null | grep -oP 'refs/tags/v\K[0-9.]+$')
+    lt=$(timeout 20 git ls-remote --tags https://github.com/rakshasa/libtorrent.git 2> /dev/null | grep -oP 'refs/tags/v\K[0-9.]+$')
+    comm -12 <(sort -u <<< "$rt") <(sort -u <<< "$lt") | while read -r v; do
+        _rtorrent_is_modern "$v" && echo "$v"
+    done | sort -rV
+}
+
 function whiptail_rtorrent() {
     if [[ -z $rtorrentver ]] && [[ -z $1 ]] && [[ -z $RTORRENT_VERSION ]]; then
         repov=$(get_candidate_version rtorrent)
 
         whiptail --title "rTorrent Install Advisory" --msgbox "We recommend the latest rTorrent version selection instead of repo (distro) releases. They will compile additional performance and stability improvements in 90s." 15 50
 
-        function=$(whiptail --title "Choose an rTorrent version" --menu "All versions other than repo will be locally compiled from source" --ok-button "Continue" 14 50 5 \
+        local v latest=()
+        while read -r v; do
+            [[ -n $v ]] && latest+=("$v" "(GitHub)")
+        done < <(_rtorrent_github_versions | grep -v '^0\.15\.[135]$' | head -n 6)
+
+        function=$(whiptail --title "Choose an rTorrent version" --menu "All versions other than repo will be locally compiled from source" --ok-button "Continue" 22 60 14 \
+            "${latest[@]}" \
+            Other "(type a version)" \
             0.15.5 "(UDNS)" \
             0.15.3 "(UDNS)" \
             0.15.1 "" \
@@ -22,6 +44,13 @@ function whiptail_rtorrent() {
             echo_error "rTorrent version choice aborted"
             exit 1
         }
+
+        if [[ $function == Other ]]; then
+            function=$(whiptail --title "rTorrent version" --inputbox "Version to build (0.15.0 or newer, e.g. 0.16.29)" 10 50 3>&1 1>&2 2>&3) || {
+                echo_error "rTorrent version choice aborted"
+                exit 1
+            }
+        fi
 
         set_rtorrent_version $function
     elif [[ -n $RTORRENT_VERSION ]]; then
@@ -72,8 +101,14 @@ function set_rtorrent_version() {
             ;;
 
         *)
-            echo_error "$1 is not a valid rTorrent version"
-            exit 1
+            local v=${1#v}
+            if _rtorrent_is_modern "$v" && _rtorrent_github_versions | grep -qx "$v"; then
+                export rtorrentver="$v"
+                export libtorrentver="$v"
+            else
+                echo_error "$1 is not a valid rTorrent version (or it has no matching rtorrent and libtorrent tags on GitHub)"
+                exit 1
+            fi
             ;;
     esac
 }
@@ -131,7 +166,7 @@ function depends_rtorrent() {
 }
 
 function build_xmlrpc-c() {
-    if [[ ! ${rtorrentver} == "0.15.1" && ! ${rtorrentver} == "0.15.3" && ! ${rtorrentver} == "0.15.5" ]]; then
+    if ! _rtorrent_is_modern "${rtorrentver}"; then
         build_xmlrpc-c_old
     fi
 }
@@ -165,7 +200,7 @@ function build_xmlrpc-c_old() {
 }
 
 function build_libtorrent_rakshasa() {
-    if [[ ${libtorrentver} == "0.14.0" || ${libtorrentver} == "0.15.1" || ${libtorrentver} == "0.15.3" || ${libtorrentver} == "0.15.5" ]]; then
+    if [[ ${libtorrentver} == "0.14.0" ]] || _rtorrent_is_modern "${libtorrentver}"; then
         build_libtorrent_rakshasa_new
     else
         build_libtorrent_rakshasa_old
@@ -263,7 +298,7 @@ function install_libtorrent_rakshasa() {
 }
 
 function build_rtorrent() {
-    if [[ ${rtorrentver} == "0.10.0" || ${rtorrentver} == "0.15.1" || ${rtorrentver} == "0.15.3" || ${rtorrentver} == "0.15.5" ]]; then
+    if [[ ${rtorrentver} == "0.10.0" ]] || _rtorrent_is_modern "${rtorrentver}"; then
         build_rtorrent_new
     else
         build_rtorrent_old

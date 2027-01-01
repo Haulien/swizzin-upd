@@ -11,8 +11,14 @@ function install_rar() {
             "arm64")
                 apt_install unrar
                 ;;
-            *) # Default case if needs to be compiled from source
-                srcurl="http://www.rarlab.com/rar/unrarsrc-6.0.3.tar.gz"
+            *) # Default case if needs to be compiled from source: the newest source release on rarlab's page
+                local unrarsrc
+                unrarsrc=$(curl -fsSL https://www.rarlab.com/rar_add.htm 2>> "$log" | grep -oP 'unrarsrc-[0-9.]+\.tar\.gz' | sort -uV | tail -n1)
+                if [[ -z $unrarsrc ]]; then
+                    echo_error "Could not find unrar's source release on rarlab.com"
+                    exit 1
+                fi
+                srcurl="https://www.rarlab.com/rar/${unrarsrc}"
                 ;;
         esac
 

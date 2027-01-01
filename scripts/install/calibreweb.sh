@@ -89,7 +89,22 @@ function _install_calibreweb() {
 
 _install_kepubify() {
     echo_progress_start "Installing kepubify"
-    wget -q "https://github.com/pgaskin/kepubify/releases/download/v3.1.2/kepubify-linux-64bit" -O /tmp/kepubify >> $log 2>&1
+    # The newest release, for this system's CPU
+    local asset
+    case $(_os_arch) in
+        amd64) asset=kepubify-linux-64bit ;;
+        arm64) asset=kepubify-linux-arm64 ;;
+        armhf) asset=kepubify-linux-arm ;;
+        i386) asset=kepubify-linux-32bit ;;
+        *)
+            echo_warn "kepubify has no build for $(_os_arch); Kobo conversion won't be available"
+            return 0
+            ;;
+    esac
+    wget -q "https://github.com/pgaskin/kepubify/releases/latest/download/${asset}" -O /tmp/kepubify >> $log 2>&1 || {
+        echo_warn "kepubify could not be downloaded; Kobo conversion won't be available"
+        return 0
+    }
     chmod a+x /tmp/kepubify
     mv /tmp/kepubify /usr/local/bin/kepubify
     #TODO and figure out if it's needed for all cases or not

@@ -243,7 +243,14 @@ function depends_rtorrent() {
 
     # mktorrent from source
     cd /tmp
-    curl -sL https://github.com/Rudde/mktorrent/archive/v1.1.zip -o mktorrent.zip >> $log 2>&1
+    # The newest release tag
+    local mktorrent_tag
+    mktorrent_tag=$(git ls-remote -t --refs https://github.com/Rudde/mktorrent.git 2>> "$log" | grep -oP 'refs/tags/\Kv[0-9.]+$' | sort -V | tail -n1)
+    if [[ -z $mktorrent_tag ]]; then
+        echo_error "Could not read mktorrent's releases from GitHub"
+        exit 1
+    fi
+    curl -fsSL "https://github.com/Rudde/mktorrent/archive/refs/tags/${mktorrent_tag}.zip" -o mktorrent.zip >> $log 2>&1
     . /etc/swizzin/sources/functions/utils
     rm_if_exists "/tmp/mktorrent"
     unzip -d mktorrent -j mktorrent.zip >> $log 2>&1

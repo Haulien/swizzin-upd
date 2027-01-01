@@ -32,24 +32,24 @@ heredoc_conf() {
         sed -n "/cat > \/etc\/nginx\/apps\/$3 << $4/,/^$4\$/p" | sed '1d;$d' | sed 's/\\\$/$/g'
 }
 write_listings() { # write_listings <revision>: the four listing configs as that revision writes them
-    heredoc_conf sources/functions/rutorrent "$1" rindex.conf RIN > "$apps/rindex.conf"
-    heredoc_conf scripts/nginx/deluge.sh "$1" dindex.conf DIN > "$apps/dindex.conf"
-    heredoc_conf scripts/nginx/qbittorrent.sh "$1" qbtindex.conf DIN > "$apps/qbtindex.conf"
-    heredoc_conf scripts/nginx/transmission.sh "$1" tmsindex.conf DIN > "$apps/tmsindex.conf"
+    heredoc_conf sources/functions/rutorrent "$1" rindex.conf RIN >"$apps/rindex.conf"
+    heredoc_conf scripts/nginx/deluge.sh "$1" dindex.conf DIN >"$apps/dindex.conf"
+    heredoc_conf scripts/nginx/qbittorrent.sh "$1" qbtindex.conf DIN >"$apps/qbtindex.conf"
+    heredoc_conf scripts/nginx/transmission.sh "$1" tmsindex.conf DIN >"$apps/tmsindex.conf"
 }
 
 # The listings include the fancyindex snippet and read /etc/htpasswd
 mkdir -p /etc/nginx/snippets
-[[ -f /etc/nginx/snippets/fancyindex.conf ]] || : > /etc/nginx/snippets/fancyindex.conf
+[[ -f /etc/nginx/snippets/fancyindex.conf ]] || : >/etc/nginx/snippets/fancyindex.conf
 user=ci-swizzin
-echo "$user:$(openssl passwd -apr1 ci-password)" > /etc/htpasswd
+echo "$user:$(openssl passwd -apr1 ci-password)" >/etc/htpasswd
 mkdir -p "/home/$user/torrents/rtorrent"
-echo '<script>alert(1)</script>' > "/home/$user/torrents/rtorrent/page.html"
-echo '<svg xmlns="http://www.w3.org/2000/svg"/>' > "/home/$user/torrents/rtorrent/image.svg"
-echo 'plain text' > "/home/$user/torrents/rtorrent/notes.txt"
+echo '<script>alert(1)</script>' >"/home/$user/torrents/rtorrent/page.html"
+echo '<svg xmlns="http://www.w3.org/2000/svg"/>' >"/home/$user/torrents/rtorrent/image.svg"
+echo 'plain text' >"/home/$user/torrents/rtorrent/notes.txt"
 chmod -R a+rX "/home/$user"
 
-cat > "$tmp/nginx.conf" << EOF
+cat >"$tmp/nginx.conf" <<EOF
 pid $tmp/nginx.pid;
 error_log $tmp/logs/error.log;
 events {}
@@ -78,31 +78,31 @@ echo "== Existing install (listings from before the fix)"
 old=$(git -C "$repo" log -1 --format=%H --grep='sandbox HTML, XML and SVG files in the download listings')~1
 write_listings "$old"
 check "old listings are valid nginx" nginx
-nginx_sandbox_listings "$apps" > /dev/null
+nginx_sandbox_listings "$apps" >/dev/null
 for f in rindex dindex qbtindex tmsindex; do
     check "$f: sandbox rule added once" test "$(grep -c 'Content-Security-Policy "sandbox"' "$apps/$f.conf")" -eq 1
 done
 check "updated listings are valid nginx" nginx
 cp -a "$apps" "$tmp/apps.once"
-nginx_sandbox_listings "$apps" > /dev/null
+nginx_sandbox_listings "$apps" >/dev/null
 check "second run changes nothing" diff -r "$apps" "$tmp/apps.once"
 
 echo "== Served files"
 command nginx -c "$tmp/nginx.conf"
 sleep 1
 header() { curl -s -o /dev/null -D - -u "$user:ci-password" "http://127.0.0.1:18080/rtorrent.downloads/$1" | tr -d '\r'; }
-check "page.html is sandboxed" grep -qi '^content-security-policy: sandbox$' <<< "$(header page.html)"
-check "image.svg is sandboxed" grep -qi '^content-security-policy: sandbox$' <<< "$(header image.svg)"
-check "page.html keeps X-Frame-Options" grep -qi '^x-frame-options: SAMEORIGIN$' <<< "$(header page.html)"
+check "page.html is sandboxed" grep -qi '^content-security-policy: sandbox$' <<<"$(header page.html)"
+check "image.svg is sandboxed" grep -qi '^content-security-policy: sandbox$' <<<"$(header image.svg)"
+check "page.html keeps X-Frame-Options" grep -qi '^x-frame-options: SAMEORIGIN$' <<<"$(header page.html)"
 check "notes.txt is not sandboxed" eval "! grep -qi '^content-security-policy' <<< \"\$(header notes.txt)\""
-check "notes.txt is served" grep -q '^HTTP/1.1 200' <<< "$(header notes.txt)"
-check "listing still asks for a password" grep -q '^HTTP/1.1 401' <<< "$(curl -s -o /dev/null -D - http://127.0.0.1:18080/rtorrent.downloads/notes.txt | tr -d '\r')"
+check "notes.txt is served" grep -q '^HTTP/1.1 200' <<<"$(header notes.txt)"
+check "listing still asks for a password" grep -q '^HTTP/1.1 401' <<<"$(curl -s -o /dev/null -D - http://127.0.0.1:18080/rtorrent.downloads/notes.txt | tr -d '\r')"
 command nginx -c "$tmp/nginx.conf" -s stop
 
 echo "== New install (listings from now)"
 write_listings HEAD
 cp -a "$apps" "$tmp/apps.new"
-nginx_sandbox_listings "$apps" > /dev/null
+nginx_sandbox_listings "$apps" >/dev/null
 check "new listings already have the rule, nothing changed" diff -r "$apps" "$tmp/apps.new"
 check "new listings are valid nginx" nginx
 
@@ -110,7 +110,7 @@ echo "== nginx refuses the change"
 write_listings "$old"
 cp "$apps/rindex.conf" "$tmp/rindex.before"
 nginx() { return 1; }
-nginx_sandbox_listings "$apps" > /dev/null
+nginx_sandbox_listings "$apps" >/dev/null
 check "listing put back as it was" cmp -s "$apps/rindex.conf" "$tmp/rindex.before"
 
 rm -rf "$tmp" "/home/$user" /etc/htpasswd

@@ -4,11 +4,10 @@ function whiptail_deluge() {
     echo_progress_start "Choosing Deluge versions"
     if [[ -z $DELUGE_VERSION ]]; then
         repov=$(get_candidate_version deluge)
+        local options=("Deluge 2.2" "" "Deluge 2.1" "" "Deluge 2.0" "") option_versions=(2.2 2.1 2.0)
+        menu_insert_repo options option_versions "$repov"
         function=$(whiptail --title "Pick deluge version" --menu "Choose a Deluge version:" --ok-button "Continue" 12 50 4 \
-            "Repo" "${repov}" \
-            "Deluge 2.2" "" \
-            "Deluge 2.1" "" \
-            "Deluge 2.0" "" 3>&1 1>&2 2>&3) || {
+            "${options[@]}" 3>&1 1>&2 2>&3) || {
             echo_error "Deluge version choice aborted"
             exit 1
         }

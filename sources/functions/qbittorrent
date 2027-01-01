@@ -3,7 +3,7 @@
 function whiptail_qbittorrent() {
     if [[ -z $QBITTORRENT_VERSION ]]; then
         . /etc/swizzin/sources/functions/apt
-        local releases oldest newest="" series latest options=() choice
+        local releases oldest newest="" series latest options=() option_versions=() choice
         releases=$(qbittorrent_releases)
         # Older systems' compilers and libraries can't build the newer series
         case $(_os_codename) in
@@ -13,10 +13,12 @@ function whiptail_qbittorrent() {
         esac
         while read -r series latest; do
             options+=("$series" "($latest)")
+            option_versions+=("$latest")
         done < <(qbittorrent_series "$releases" "$oldest" "$newest")
         repov=$(get_candidate_version qbittorrent-nox)
+        menu_insert_repo options option_versions "$repov"
         choice=$(whiptail --title "Pick qbittorrent version" --menu "Choose a qBittorrent version:" --ok-button "Continue" 20 60 12 \
-            "Repo" "${repov}" "${options[@]}" "Other" "(type a version)" 3>&1 1>&2 2>&3) || {
+            "${options[@]}" "Other" "(type a version)" 3>&1 1>&2 2>&3) || {
             echo_error "qBittorrent version choice aborted"
             exit 1
         }

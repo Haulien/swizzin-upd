@@ -21,6 +21,8 @@ echo_warn() { echo "WARN: $*"; }
 echo_info() { echo "INFO: $*"; }
 echo_log_only() { :; }
 
+#shellcheck source=sources/functions/apt
+. "$repo/sources/functions/apt"
 #shellcheck source=sources/functions/qbittorrent
 . "$repo/sources/functions/qbittorrent"
 
@@ -107,6 +109,8 @@ menu() { # menu <codename> <menu answer> [input answer]: prints the QBITTORRENT_
 check "bookworm: picking 5.2 sets 5.2.4" test "$(menu bookworm 5.2)" == 5.2.4
 check "bookworm: the menu offers the newest series" grep -qx "${newest%.*}" /tmp/menu-shown
 check "bookworm: the menu doesn't offer 4.2" eval "! grep -qx 4.2 /tmp/menu-shown"
+check "bookworm: Repo 4.5.2 sits right after 4.5 (4.5.5)" test "$(grep -xE '4\.[0-9]|Repo' /tmp/menu-shown | tr '\n' ' ')" == "4.6 4.5 Repo 4.4 4.3 "
+check "bookworm: Other is last" test "$(grep -xE '[0-9]+\.[0-9]+|Repo|Other' /tmp/menu-shown | tail -n1)" == Other
 check "bookworm: Other with 5.1.2 sets 5.1.2" test "$(menu bookworm Other 5.1.2)" == 5.1.2
 menu bookworm Other 5.9.99 >/dev/null
 check "bookworm: Other with a made-up version is refused" test $? -ne 0

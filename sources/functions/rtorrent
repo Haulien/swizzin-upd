@@ -26,16 +26,17 @@ function whiptail_rtorrent() {
         whiptail --title "rTorrent Install Advisory" --msgbox "We recommend the latest rTorrent version selection instead of repo (distro) releases. They will compile additional performance and stability improvements in 90s." 15 50
 
         # The newest 0.16 releases; older ones (0.15.x, 0.10.0) can still be typed under Other
-        local v latest=()
+        local v options=() option_versions=()
         while read -r v; do
-            [[ -n $v ]] && dpkg --compare-versions "$v" ge 0.16 && latest+=("$v" "")
+            [[ -n $v ]] && dpkg --compare-versions "$v" ge 0.16 && options+=("$v" "") && option_versions+=("$v")
         done < <(_rtorrent_github_versions | head -n 6)
+        options+=(0.9.8 "")
+        option_versions+=(0.9.8)
+        menu_insert_repo options option_versions "$repov"
 
         function=$(whiptail --title "Choose an rTorrent version" --menu "All versions other than repo will be locally compiled from source" --ok-button "Continue" 18 60 10 \
-            "${latest[@]}" \
-            0.9.8 "" \
-            Other "(type a version)" \
-            Repo "(${repov})" 3>&1 1>&2 2>&3) || {
+            "${options[@]}" \
+            Other "(type a version)" 3>&1 1>&2 2>&3) || {
             echo_error "rTorrent version choice aborted"
             exit 1
         }

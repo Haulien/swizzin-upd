@@ -19,9 +19,11 @@ export log=/tmp/swizzin-ci-menus.log
 echo_error() { echo "ERR: $*"; }
 echo_progress_start() { :; }
 echo_log_only() { :; }
-get_candidate_version() { echo 2.0.3; }
 _os_codename() { echo bookworm; }
 
+#shellcheck source=sources/functions/apt
+. "$repo/sources/functions/apt"
+get_candidate_version() { echo 2.0.3; }
 #shellcheck source=sources/functions/deluge
 . "$repo/sources/functions/deluge"
 #shellcheck source=sources/functions/transmission
@@ -44,10 +46,32 @@ pick() {
     )
 }
 
+echo "== Repo placement"
+place() { # place <repo version> <entry versions...>: prints the menu's tags after placing Repo
+    local repo=$1 v items=() versions=()
+    shift
+    for v in "$@"; do
+        items+=("$v" "")
+        versions+=("$v")
+    done
+    menu_insert_repo items versions "$repo"
+    for ((v = 0; v < ${#items[@]}; v += 2)); do printf '%s ' "${items[$v]}"; done
+}
+check "between older and newer releases" test "$(place 4.5.2 4.6.7 4.5.5 4.4.5)" == "4.6.7 4.5.5 Repo 4.4.5 "
+check "an equal release goes above Repo" test "$(place 4.5.5 4.6.7 4.5.5 4.4.5)" == "4.6.7 4.5.5 Repo 4.4.5 "
+check "newer than everything: first" test "$(place 6.0.1 5.3.2 4.3.9)" == "Repo 5.3.2 4.3.9 "
+check "older than everything: last" test "$(place 4.1.2 5.3.2 4.3.9)" == "5.3.2 4.3.9 Repo "
+check "no repo package: last" test "$(place '' 5.3.2 4.3.9)" == "5.3.2 4.3.9 Repo "
+check "epoch and Debian revision ignored" test "$(place 1:0.9.8-1+b2 0.16.33 0.9.8)" == "0.16.33 0.9.8 Repo "
+check "series compared with the repo's series" test "$(place 2.0.3 2.2 2.1 2.0)" == "2.2 2.1 2.0 Repo "
+
 echo "== Deluge"
 check "Deluge 2.2 sets 2.2.x" test "$(pick whiptail_deluge DELUGE_VERSION 'Deluge 2.2')" == 2.2.x
 check "Repo sets repo" test "$(pick whiptail_deluge DELUGE_VERSION Repo)" == repo
 check "the menu offers no Deluge 1.x" eval "! grep -q 'Deluge 1' /tmp/menu-shown"
+order() { grep -xE "$1" /tmp/menu-shown | tr '\n' ' ' | sed 's/ $//'; }
+pick whiptail_deluge DELUGE_VERSION Repo >/dev/null
+check "Repo 2.0.3 sits after Deluge 2.0" test "$(order 'Deluge 2\..|Repo')" == "Deluge 2.2 Deluge 2.1 Deluge 2.0 Repo"
 check "the menu has Cancel (no --nocancel)" eval "! grep -qx -- --nocancel /tmp/menu-shown"
 pick whiptail_deluge DELUGE_VERSION cancel >/dev/null
 check "Cancel stops" test $? -ne 0

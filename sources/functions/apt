@@ -213,6 +213,30 @@ get_candidate_version() {
 }
 export -f get_candidate_version
 
+# menu_insert_repo <items> <versions> <repo version>: adds a "Repo" entry to a whiptail menu's tag/description pairs
+# (array <items>), placed by version: after the last entry whose version (array <versions>, one per entry, newest
+# first) is at least the repo's, so above the older ones. An entry named by its series (e.g. 2.0) is compared with
+# the repo's series. With no repo version, Repo goes last. Entries to keep at the end (Other) are added after this
+menu_insert_repo() {
+    local -n _items=$1 _versions=$2
+    local repo=${3:-} upstream i pos=${#_versions[@]} parts compare
+    upstream=${repo#*:}
+    upstream=${upstream%%[-+~]*}
+    if [[ -n $upstream ]]; then
+        for i in "${!_versions[@]}"; do
+            # Compare at the entry's precision: series 2.0 against the repo's 2.0.3 -> 2.0
+            parts=$(tr -cd . <<< "${_versions[$i]}" | wc -c)
+            compare=$(cut -d. -f1-$((parts + 1)) <<< "$upstream")
+            if ! dpkg --compare-versions "${_versions[$i]}" ge "$compare"; then
+                pos=$i
+                break
+            fi
+        done
+    fi
+    _items=("${_items[@]:0:pos*2}" Repo "(${repo:-not in the repo})" "${_items[@]:pos*2}")
+}
+export -f menu_insert_repo
+
 # Performing apt update and checking if it succeeded
 apt_update() {
     _apt_logcheck_mark

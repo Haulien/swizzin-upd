@@ -24,6 +24,8 @@ echo_progress_start() { echo "... $*"; }
 echo_progress_done() { echo "done: $*"; }
 export -f echo_error echo_warn echo_info echo_progress_start echo_progress_done
 
+#shellcheck source=sources/functions/apt
+. "$repo/sources/functions/apt"
 #shellcheck source=sources/functions/rtorrent
 . "$repo/sources/functions/rtorrent"
 
@@ -78,6 +80,7 @@ rt_menu() { # rt_menu <menu answer> [input answer] [cancel]: prints the rtorrent
 newest_rt=$(_rtorrent_github_versions | head -n1)
 check "menu: picking the newest release sets it" test "$(rt_menu "$newest_rt")" == "$newest_rt"
 check "menu offers 0.9.8, Other and Repo" eval "grep -qx 0.9.8 /tmp/rt-menu-shown && grep -qx Other /tmp/rt-menu-shown && grep -qx Repo /tmp/rt-menu-shown"
+check "menu: Repo 0.9.8 sits after 0.9.8, then Other" test "$(grep -xE '0\.9\.8|Repo|Other' /tmp/rt-menu-shown | tr '\n' ' ')" == "0.9.8 Repo Other "
 check "menu offers no 0.15, 0.10 or 0.9.6/0.9.7" eval "! grep -qE '^(0\.15\.|0\.10\.|0\.9\.[67]$)' /tmp/rt-menu-shown"
 check "menu: Other with 0.15.5 sets 0.15.5" test "$(rt_menu Other 0.15.5)" == 0.15.5
 check "menu: Other with 0.10.0 sets 0.10.0" test "$(rt_menu Other 0.10.0)" == 0.10.0

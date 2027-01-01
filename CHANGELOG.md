@@ -13,6 +13,7 @@
 - First release of this personal fork of swizzin, based on upstream 3.15.0
 - `setup.sh` and the README install commands use this fork; the README explains how to move an existing swizzin install to it
 - Donations point to the original swizzin authors; removed the Sponsor button
+- `box update` says which repository it updated from (e.g. `Haulien/swizzin-upd (master)`)
 
 ### DX
 - GitHub Actions CI: lint (shfmt, shellcheck, shebangs), bash syntax, and tests for the rTorrent and ruTorrent changes

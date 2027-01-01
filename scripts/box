@@ -118,6 +118,20 @@ function _clr() {
     fi
 }
 
+# Where /etc/swizzin updates from: owner/repo for a GitHub remote, otherwise the remote's address (without any login)
+function _swizzin_source() {
+    local url
+    url=$(git -C /etc/swizzin remote get-url origin 2> /dev/null) || {
+        echo "(no remote)"
+        return
+    }
+    if [[ $url =~ github\.com[:/]([^/]+)/([^/]+)$ ]]; then
+        echo "${BASH_REMATCH[1]}/${BASH_REMATCH[2]%.git}"
+    else
+        sed -E 's#://[^/@]*@#://#' <<< "$url"
+    fi
+}
+
 function _update() {
     # Checking for develop branch
     if [ "$branch_name" == "develop" ]; then
@@ -169,7 +183,7 @@ We URGE you to migrate to a supported release if/while you still have the chance
             echo_error "Failed to update from git"
             exit 1
         }
-        echo_progress_done "Local repository updated using: ${SWIZ_GIT_REF:-master}"
+        echo_progress_done "Local repository updated from $(_swizzin_source) (${SWIZ_GIT_REF:-master})"
         echo_info "HEAD is now set to $(git -C /etc/swizzin log --pretty=format:'%h' -n1)"
     else
         echo_warn "$noupdate_message"

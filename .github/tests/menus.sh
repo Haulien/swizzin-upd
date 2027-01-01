@@ -72,6 +72,7 @@ check "the menu offers no Deluge 1.x" eval "! grep -q 'Deluge 1' /tmp/menu-shown
 order() { grep -xE "$1" /tmp/menu-shown | tr '\n' ' ' | sed 's/ $//'; }
 pick whiptail_deluge DELUGE_VERSION Repo >/dev/null
 check "Repo 2.0.3 sits after Deluge 2.0" test "$(order 'Deluge 2\..|Repo')" == "Deluge 2.2 Deluge 2.1 Deluge 2.0 Repo"
+cp /tmp/menu-shown /tmp/menu-shown-deluge
 check "the menu has Cancel (no --nocancel)" eval "! grep -qx -- --nocancel /tmp/menu-shown"
 pick whiptail_deluge DELUGE_VERSION cancel >/dev/null
 check "Cancel stops" test $? -ne 0
@@ -79,8 +80,17 @@ pick whiptail_deluge DELUGE_VERSION 'Deluge 9.9' >/dev/null
 check "an unknown answer stops" test $? -ne 0
 (DELUGE_VERSION=1.3-stable LIBTORRENT_VERSION= deluge_version_info) >/dev/null 2>&1
 check "DELUGE_VERSION=1.3-stable is refused" test $? -ne 0
-(DELUGE_VERSION=2.1.x LIBTORRENT_VERSION= deluge_version_info) >/dev/null 2>&1
-check "DELUGE_VERSION=2.1.x is accepted" test $? -eq 0
+check "DELUGE_VERSION=2.1.x builds deluge-2.1.1" test "$(
+    DELUGE_VERSION=2.1.x LIBTORRENT_VERSION= deluge_version_info >/dev/null 2>&1
+    echo "${deluge_git_branch:-}"
+)" == deluge-2.1.1
+check "DELUGE_VERSION=2.0.x builds its newest release, deluge-2.0.5" test "$(
+    DELUGE_VERSION=2.0.x LIBTORRENT_VERSION= deluge_version_info >/dev/null 2>&1
+    echo "${deluge_git_branch:-}"
+)" == deluge-2.0.5
+(DELUGE_VERSION=2.9.x LIBTORRENT_VERSION= deluge_version_info) >/dev/null 2>&1
+check "a series with no release is refused" test $? -ne 0
+check "the menu lists the series Deluge has released" eval "grep -qx 'Deluge 2.2' /tmp/menu-shown-deluge && grep -qx '(2.2.0)' /tmp/menu-shown-deluge"
 
 echo "== Transmission (Ubuntu)"
 check "PPA sets PPA" test "$(pick whiptail_transmission_source TRANSMISSION_SOURCE PPA)" == PPA

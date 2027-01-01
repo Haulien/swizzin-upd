@@ -4,6 +4,7 @@
 
 ### New
 - rTorrent: the version menu lists the newest releases tagged on GitHub, plus "Other" to type any 0.15+ version (RTORRENT_VERSION works too). Adds the rTorrent 0.16 series.
+- qBittorrent: the menu lists every series on GitHub that the system can build (adds 5.2 and 5.3), each with its newest release, plus "Other" to type any release. For 4.4 and newer, the libtorrent, Qt and C++ requirements are read from the release's own CMake files, so new series need no script change. `QBITTORRENT_VERSION` also takes a series (e.g. `5.2`), and `latest` works again
 - ruTorrent: `box upgrade rutorrent` updates ruTorrent to the newest release (or RUTORRENT_VERSION), keeping config.php, user settings and third-party plugins
 
 ### Fixes

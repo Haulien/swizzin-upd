@@ -3,103 +3,85 @@
 function whiptail_qbittorrent() {
     if [[ -z $QBITTORRENT_VERSION ]]; then
         . /etc/swizzin/sources/functions/apt
-        codename=$(_os_codename)
-        releases=$(git ls-remote -t --refs https://github.com/qbittorrent/qBittorrent.git | awk '{sub("refs/tags/release-", ""); print $2 }' | grep -v -e "beta" -e "rc" | sort -Vr)
-
-        latestv41=$(echo "$releases" | grep -m1 -oP '^4\.1\.\d?.?\d')
-        latestv42=$(echo "$releases" | grep -m1 -oP '^4\.2\.\d?.?\d')
-        latestv43=$(echo "$releases" | grep -m1 -oP '^4\.3\.\d?.?\d')
-        latestv44=$(echo "$releases" | grep -m1 -oP '^4\.4\.\d?.?\d')
-        latestv45=$(echo "$releases" | grep -m1 -oP '^4\.5\.\d?.?\d')
-        latestv46=$(echo "$releases" | grep -m1 -oP '^4\.6\.\d?.?\d')
-        latestv50=$(echo "$releases" | grep -m1 -oP '^5\.0\.\d?.?\d')
-        latestv51=$(echo "$releases" | grep -m1 -oP '^5\.1\.\d?.?\d')
-        #latestv=$(echo "$releases" | grep -m1 -oP '\d.\d?.?\d?.?\d')
-        repov=$(get_candidate_version qbittorrent-nox)
-        case ${codename} in
-            "buster")
-                #We can't go past 4.5 due to gcc8 missing features
-                function=$(whiptail --title "Pick qbittorrent version" --menu "Choose a qBittorrent version:" --ok-button "Continue" --nocancel 12 50 6 \
-                    "Repo" "${repov}" \
-                    "4.4" "(${latestv44})" \
-                    "4.3" "(${latestv43})" \
-                    "4.2" "(${latestv42})" \
-                    "4.1" "(${latestv41})" 3>&1 1>&2 2>&3)
-                ;;
-            "bullseye" | "focal" | "jammy")
-                function=$(whiptail --title "Pick qbittorrent version" --menu "Choose a qBittorrent version:" --ok-button "Continue" --nocancel 12 50 6 \
-                    "Repo" "${repov}" \
-                    "4.6" "(${latestv46})" \
-                    "4.5" "(${latestv45})" \
-                    "4.4" "(${latestv44})" \
-                    "4.3" "(${latestv43})" \
-                    "4.2" "(${latestv42})" \
-                    "4.1" "(${latestv41})" 3>&1 1>&2 2>&3)
-                #"Latest" "(${latestv})" 3>&1 1>&2 2>&3)
-                ;;
-            *)
-                function=$(
-                    whiptail --title "Pick qbittorrent version" --menu "Choose a qBittorrent version:" --ok-button "Continue" --nocancel 12 50 6 \
-                        "Repo" "${repov}" \
-                        "5.1" "(${latestv51})" \
-                        "5.0" "(${latestv50})" \
-                        "4.6" "(${latestv46})" \
-                        "4.5" "(${latestv45})" \
-                        "4.4" "(${latestv44})" \
-                        "4.3" "(${latestv43})" 3>&1 1>&2 2>&3
-                )
-                ;;
+        local releases oldest newest="" series latest options=() choice
+        releases=$(qbittorrent_releases)
+        # Older systems' compilers and libraries can't build the newer series
+        case $(_os_codename) in
+            buster) oldest=4.1 newest=4.4 ;;
+            bullseye | focal | jammy) oldest=4.1 newest=4.6 ;;
+            *) oldest=4.3 ;;
         esac
-        case $function in
-            #Latest)
-            #export QBITTORRENT_VERSION=${latestv}
-            #;;
-            4.1)
-                export QBITTORRENT_VERSION=${latestv41}
-                ;;
-            4.2)
-                export QBITTORRENT_VERSION=${latestv42}
-                ;;
-            4.3)
-                export QBITTORRENT_VERSION=${latestv43}
-                ;;
-            4.3.1)
-                export QBITTORRENT_VERSION=4.3.1
-                ;;
-            4.4)
-                export QBITTORRENT_VERSION=${latestv44}
-                ;;
-            4.5)
-                export QBITTORRENT_VERSION=${latestv45}
-                ;;
-            4.6)
-                export QBITTORRENT_VERSION=${latestv46}
-                ;;
-            5.0)
-                export QBITTORRENT_VERSION=${latestv50}
-                ;;
-            5.1)
-                export QBITTORRENT_VERSION=${latestv51}
-                ;;
+        while read -r series latest; do
+            options+=("$series" "($latest)")
+        done < <(qbittorrent_series "$releases" "$oldest" "$newest")
+        repov=$(get_candidate_version qbittorrent-nox)
+        choice=$(whiptail --title "Pick qbittorrent version" --menu "Choose a qBittorrent version:" --ok-button "Continue" --nocancel 20 60 12 \
+            "Repo" "${repov}" "${options[@]}" "Other" "(type a version)" 3>&1 1>&2 2>&3)
+        case $choice in
             Repo)
                 export QBITTORRENT_VERSION=repo
                 ;;
+            Other)
+                choice=$(whiptail --title "qBittorrent version" --inputbox "Version to build, e.g. 5.1.2 (4.1.0 or newer)" 10 50 3>&1 1>&2 2>&3) || exit 1
+                if ! grep -qxF "$choice" <<< "$releases"; then
+                    echo_error "qBittorrent $choice is not a release on GitHub"
+                    exit 1
+                fi
+                export QBITTORRENT_VERSION=$choice
+                ;;
             *)
-                echo_error "Function not supported"
-                exit 1
+                latest=$(qbittorrent_series "$releases" "$choice" "$choice" | awk '{print $2}')
+                if [[ -z $latest ]]; then
+                    echo_error "Function not supported"
+                    exit 1
+                fi
+                export QBITTORRENT_VERSION=$latest
                 ;;
         esac
     fi
 }
 
+# The qBittorrent releases on GitHub, newest first, without betas and release candidates
+function qbittorrent_releases() {
+    git ls-remote -t --refs https://github.com/qbittorrent/qBittorrent.git |
+        awk '{sub("refs/tags/release-", ""); print $2 }' | grep -v -e "beta" -e "rc" | grep -E '^[0-9]+(\.[0-9]+)+$' | sort -Vr
+}
+
+# qbittorrent_series <releases> <oldest series> [newest series]: "series latest-release" lines, newest first
+function qbittorrent_series() {
+    local series latest
+    while read -r series latest; do
+        dpkg --compare-versions "$series" ge "$2" || continue
+        [[ -n ${3:-} ]] && ! dpkg --compare-versions "$series" le "$3" && continue
+        echo "$series $latest"
+    done < <(awk -F. '{s = $1 "." $2} !(s in seen) {seen[s] = 1; print s, $0}' <<< "$1")
+}
+
+# qbittorrent_read_requirements <version>: sets qbt_min_qt6, qbt_min_libtorrent1 (RC_1_2), qbt_min_libtorrent2
+# (RC_2_0) and qbt_cxx_standard from the release's CMake files. Fails if any is missing
+function qbittorrent_read_requirements() {
+    local base="https://raw.githubusercontent.com/qbittorrent/qBittorrent/release-$1" cmakelists modules
+    cmakelists=$(curl -fsSL "$base/CMakeLists.txt") || return 1
+    modules=$(curl -fsSL "$base/cmake/Modules/CommonConfig.cmake" || curl -fsSL "$base/cmake/Modules/MacroQbtCommonConfig.cmake") || return 1
+    qbt_min_qt6=$(sed -nE 's/^\s*set\(minQt6Version\s+([0-9.]+)\s*\).*/\1/p' <<< "$cmakelists" | head -n1)
+    qbt_min_libtorrent1=$(sed -nE 's/^\s*set\(minLibtorrent1Version\s+([0-9.]+)\s*\).*/\1/p' <<< "$cmakelists" | head -n1)
+    qbt_min_libtorrent2=$(sed -nE 's/^\s*set\(minLibtorrentVersion\s+([0-9.]+)\s*\).*/\1/p' <<< "$cmakelists" | head -n1)
+    qbt_cxx_standard=$(grep -oP '\bcxx_std_\K[0-9]+' <<< "$modules" | head -n1)
+    [[ -n $qbt_min_qt6 && -n $qbt_min_libtorrent1 && -n $qbt_min_libtorrent2 && -n $qbt_cxx_standard ]]
+}
+
+# qbt_version_max <variable> <version>: raises the variable to the version if it is lower
+function qbt_version_max() {
+    dpkg --compare-versions "${!1}" lt "$2" && printf -v "$1" '%s' "$2"
+    return 0
+}
+
 function qbittorrent_version_info() {
+    # "latest" or a series such as "5.2" stand for its newest release on GitHub
     if [[ ${QBITTORRENT_VERSION} == "latest" ]]; then
-        case $(_os_codename) in
-            *)
-                QBITTORRENT_VERSION=$(git ls-remote -t --refs https://github.com/qbittorrent/qBittorrent.git | awk '{sub("refs/tags/release-", ""); print $2 }' | grep -v -e "beta" -e "rc" | sort -Vr | head -n1)
-                #latestv44=$(echo "$releases" | grep -m1 -oP '4\.4\.\d?.?\d')
-                ;;
-        esac
+        QBITTORRENT_VERSION=$(qbittorrent_releases | head -n1)
+    elif [[ ${QBITTORRENT_VERSION} =~ ^[0-9]+\.[0-9]+$ ]]; then
+        QBITTORRENT_VERSION=$(qbittorrent_releases | grep -m1 -E "^${QBITTORRENT_VERSION//./\\.}\\." || echo "$QBITTORRENT_VERSION")
     fi
     CFLAGS="-O3 -march=native"
     CXXFLAGS="-O3 -march=native"
@@ -145,134 +127,46 @@ function qbittorrent_version_info() {
             cryptography_type=openssl
             build_type=autotools
             ;;
-        4.4.*)
-            if [[ -n ${LIBTORRENT_VERSION} ]]; then
-                case $LIBTORRENT_VERSION in
-                    RC_2_0)
-                        libtorrent_branch=RC_2_0
-                        ;;
-                    RC_1_2)
-                        libtorrent_branch=RC_1_2
-                        ;;
-                    *)
-                        echo_error "LIBTORRENT_VERSION must be either RC_1_2 or RC_2_0. You entered ${LIBTORRENT_VERSION}."
-                        exit 1
-                        ;;
-                esac
-                echo_info "Overriding libtorrent version with ${LIBTORRENT_VERSION}"
-            else
-                libtorrent_branch=RC_1_2
-            fi
-            libtorrent_minimum_version=1.2.14
-            stdcver="c++17"
-            qt_minimum_version=6.0
-            qbt_use_qt6=ON
-            cryptography_type=openssl
-            build_type=cmake
-            ;;
-        4.5.*)
-            if [[ -n ${LIBTORRENT_VERSION} ]]; then
-                case $LIBTORRENT_VERSION in
-                    RC_2_0)
-                        libtorrent_branch=RC_2_0
-                        ;;
-                    RC_1_2)
-                        libtorrent_branch=RC_1_2
-                        ;;
-                    *)
-                        echo_error "LIBTORRENT_VERSION must be either RC_1_2 or RC_2_0. You entered ${LIBTORRENT_VERSION}."
-                        exit 1
-                        ;;
-                esac
-                echo_info "Overriding libtorrent version with ${LIBTORRENT_VERSION}"
-            else
-                libtorrent_branch=RC_1_2
-            fi
-            libtorrent_minimum_version=1.2.18
-            stdcver="c++17"
-            qt_minimum_version=6.2
-            qbt_use_qt6=ON
-            cryptography_type=openssl
-            build_type=cmake
-            ;;
-        4.6.*)
-            if [[ -n ${LIBTORRENT_VERSION} ]]; then
-                case $LIBTORRENT_VERSION in
-                    RC_2_0)
-                        libtorrent_branch=RC_2_0
-                        ;;
-                    RC_1_2)
-                        libtorrent_branch=RC_1_2
-                        ;;
-                    *)
-                        echo_error "LIBTORRENT_VERSION must be either RC_1_2 or RC_2_0. You entered ${LIBTORRENT_VERSION}."
-                        exit 1
-                        ;;
-                esac
-                echo_info "Overriding libtorrent version with ${LIBTORRENT_VERSION}"
-            else
-                libtorrent_branch=RC_1_2
-            fi
-            libtorrent_minimum_version=1.2.19
-            stdcver="c++17"
-            qt_minimum_version=6.4
-            qbt_use_qt6=ON
-            cryptography_type=openssl
-            build_type=cmake
-            ;;
-        5.0.*)
-            if [[ -n ${LIBTORRENT_VERSION} ]]; then
-                case $LIBTORRENT_VERSION in
-                    RC_2_0)
-                        libtorrent_branch=RC_2_0
-                        ;;
-                    RC_1_2)
-                        libtorrent_branch=RC_1_2
-                        ;;
-                    *)
-                        echo_error "LIBTORRENT_VERSION must be either RC_1_2 or RC_2_0. You entered ${LIBTORRENT_VERSION}."
-                        exit 1
-                        ;;
-                esac
-                echo_info "Overriding libtorrent version with ${LIBTORRENT_VERSION}"
-            else
-                libtorrent_branch=RC_1_2
-            fi
-            libtorrent_minimum_version=1.2.19
-            stdcver="c++20"
-            qt_minimum_version=6.5
-            qbt_use_qt6=ON
-            cryptography_type=openssl
-            build_type=cmake
-            ;;
-        5.1.*)
-            if [[ -n ${LIBTORRENT_VERSION} ]]; then
-                case $LIBTORRENT_VERSION in
-                    RC_2_0)
-                        libtorrent_branch=RC_2_0
-                        ;;
-                    RC_1_2)
-                        libtorrent_branch=RC_1_2
-                        ;;
-                    *)
-                        echo_error "LIBTORRENT_VERSION must be either RC_1_2 or RC_2_0. You entered ${LIBTORRENT_VERSION}."
-                        exit 1
-                        ;;
-                esac
-                echo_info "Overriding libtorrent version with ${LIBTORRENT_VERSION}"
-            else
-                libtorrent_branch=RC_1_2
-            fi
-            libtorrent_minimum_version=1.2.20
-            stdcver="c++20"
-            qt_minimum_version=6.5
-            qbt_use_qt6=ON
-            cryptography_type=openssl
-            build_type=cmake
-            ;;
         *)
-            echo_error "qBittorrent version should be between 4.1.*(.*) and 5.1.*(.*) -- Setup will not proceed."
-            exit 1
+            # 4.4 and newer build with CMake: their requirements are read from the release's own source
+            if [[ ! $QBITTORRENT_VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?$ ]] || dpkg --compare-versions "$QBITTORRENT_VERSION" lt 4.4; then
+                echo_error "qBittorrent version should be 4.1.0 or newer -- Setup will not proceed."
+                exit 1
+            fi
+            qbittorrent_read_requirements "$QBITTORRENT_VERSION" || {
+                echo_error "Could not read the build requirements of qBittorrent ${QBITTORRENT_VERSION} from GitHub -- Setup will not proceed."
+                exit 1
+            }
+            if [[ -n ${LIBTORRENT_VERSION} ]]; then
+                case $LIBTORRENT_VERSION in
+                    RC_2_0 | RC_1_2)
+                        libtorrent_branch=$LIBTORRENT_VERSION
+                        ;;
+                    *)
+                        echo_error "LIBTORRENT_VERSION must be either RC_1_2 or RC_2_0. You entered ${LIBTORRENT_VERSION}."
+                        exit 1
+                        ;;
+                esac
+                echo_info "Overriding libtorrent version with ${LIBTORRENT_VERSION}"
+            else
+                libtorrent_branch=RC_1_2
+            fi
+            if [[ $libtorrent_branch == RC_2_0 ]]; then
+                libtorrent_minimum_version=$qbt_min_libtorrent2
+            else
+                libtorrent_minimum_version=$qbt_min_libtorrent1
+            fi
+            qt_minimum_version=$qbt_min_qt6
+            stdcver="c++${qbt_cxx_standard}"
+            # Where swizzin asked for more than qBittorrent itself, for a series it knew
+            case $QBITTORRENT_VERSION in
+                4.6.*) qbt_version_max qt_minimum_version 6.4 ;;
+                5.1.*) [[ $libtorrent_branch == RC_1_2 ]] && qbt_version_max libtorrent_minimum_version 1.2.20 ;;
+            esac
+            qbt_use_qt6=ON
+            cryptography_type=openssl
+            build_type=cmake
+            echo_log_only "qBittorrent ${QBITTORRENT_VERSION}: libtorrent ${libtorrent_branch} >= ${libtorrent_minimum_version}, Qt >= ${qt_minimum_version}, ${stdcver}"
             ;;
     esac
 }
@@ -333,6 +227,11 @@ function install_qt() {
 
 function install_qt_swizzin() {
     latest_qt_swizzin=$(github_latest_version swizzin/qt6_crossbuild)
+    # The prebuilt Qt must be new enough for this qBittorrent, whose requirements come from its source
+    if [[ -n $latest_qt_swizzin ]] && ! dpkg --compare-versions "${latest_qt_swizzin}" ge "${qt_minimum_version}"; then
+        echo_error "qBittorrent ${QBITTORRENT_VERSION} needs Qt ${qt_minimum_version}, but the newest prebuilt qt6-swizzin is ${latest_qt_swizzin} and this system's Qt is older. Pick an older qBittorrent -- Setup will not proceed."
+        exit 1
+    fi
     installed_qt_swizzin=$(dpkg-query --showformat='${Version}' --show qt6-swizzin 2> /dev/null)
     if [[ -z ${installed_qt_swizzin} ]] || dpkg --compare-versions ${installed_qt_swizzin} lt ${latest_qt_swizzin}; then
         echo_progress_start "Installing latest qt6-swizzin"

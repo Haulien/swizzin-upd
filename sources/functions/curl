@@ -44,6 +44,18 @@ build_cares() {
     rm -rf /tmp/cares >> $log 2>&1
 }
 
+# The system's libcurl and the one built here are both libcurl.so.4, and the loader uses whichever folder it lists
+# first. On amd64 that is /usr/local/lib (libc.conf sorts before x86_64-linux-gnu.conf), but on arm64 the system's
+# folder comes first (aarch64-linux-gnu.conf), so the curl built here loaded the system's older libcurl and failed
+# ("undefined symbol: curl_easy_header"). This puts /usr/local/lib first on every architecture
+curl_local_libs_first() {
+    local conf=/etc/ld.so.conf.d/00-swizzin-local.conf
+    if [[ ! -f $conf ]] || ! grep -qx /usr/local/lib "$conf"; then
+        echo /usr/local/lib > "$conf"
+        ldconfig
+    fi
+}
+
 build_curl() {
     cd /tmp
     . /etc/swizzin/sources/functions/utils
@@ -77,6 +89,7 @@ build_curl() {
     cd /tmp
     rm -rf /tmp/curl-* >> $log 2>&1
 
+    curl_local_libs_first
     ldconfig /usr/local/lib
     ldconfig /usr/local/bin
 

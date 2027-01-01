@@ -7,24 +7,34 @@ function whiptail_qbittorrent() {
         releases=$(qbittorrent_releases)
         # Older systems' compilers and libraries can't build the newer series
         case $(_os_codename) in
-            buster) oldest=4.1 newest=4.4 ;;
-            bullseye | focal | jammy) oldest=4.1 newest=4.6 ;;
+            buster) oldest=4.3 newest=4.4 ;;
+            bullseye | focal | jammy) oldest=4.3 newest=4.6 ;;
             *) oldest=4.3 ;;
         esac
         while read -r series latest; do
             options+=("$series" "($latest)")
         done < <(qbittorrent_series "$releases" "$oldest" "$newest")
         repov=$(get_candidate_version qbittorrent-nox)
-        choice=$(whiptail --title "Pick qbittorrent version" --menu "Choose a qBittorrent version:" --ok-button "Continue" --nocancel 20 60 12 \
-            "Repo" "${repov}" "${options[@]}" "Other" "(type a version)" 3>&1 1>&2 2>&3)
+        choice=$(whiptail --title "Pick qbittorrent version" --menu "Choose a qBittorrent version:" --ok-button "Continue" 20 60 12 \
+            "Repo" "${repov}" "${options[@]}" "Other" "(type a version)" 3>&1 1>&2 2>&3) || {
+            echo_error "qBittorrent version choice aborted"
+            exit 1
+        }
         case $choice in
             Repo)
                 export QBITTORRENT_VERSION=repo
                 ;;
             Other)
-                choice=$(whiptail --title "qBittorrent version" --inputbox "Version to build, e.g. 5.1.2 (4.1.0 or newer)" 10 50 3>&1 1>&2 2>&3) || exit 1
+                choice=$(whiptail --title "qBittorrent version" --inputbox "Version to build, e.g. 5.1.2 (4.3.0 or newer)" 10 50 3>&1 1>&2 2>&3) || {
+                    echo_error "qBittorrent version choice aborted"
+                    exit 1
+                }
                 if ! grep -qxF "$choice" <<< "$releases"; then
                     echo_error "qBittorrent $choice is not a release on GitHub"
+                    exit 1
+                fi
+                if dpkg --compare-versions "$choice" lt 4.3; then
+                    echo_error "qBittorrent before 4.3 is no longer offered: it needs a libtorrent that doesn't validate tracker certificates"
                     exit 1
                 fi
                 export QBITTORRENT_VERSION=$choice
@@ -86,22 +96,10 @@ function qbittorrent_version_info() {
     CFLAGS="-O3 -march=native"
     CXXFLAGS="-O3 -march=native"
     case $QBITTORRENT_VERSION in
-        4.1.*)
-            libtorrent_branch=RC_1_1
-            libtorrent_minimum_version=1.1.0
-            libtorrent_maximum_version=1.1.14
-            stdcver="c++14"
-            qt_minimum_version=5.5
-            cryptography_type=built-in
-            build_type=autotools
-            ;;
-        4.2.*)
-            libtorrent_branch=RC_1_2
-            libtorrent_minimum_version=1.2.0
-            stdcver="c++14"
-            qt_minimum_version=5.9
-            cryptography_type=openssl
-            build_type=autotools
+        4.[012].* | [0-3].*)
+            # 4.1 needs libtorrent 1.1, which never validates tracker certificates; 4.2 was dropped with it
+            echo_error "qBittorrent ${QBITTORRENT_VERSION} is no longer offered: swizzin builds 4.3 and newer -- Setup will not proceed."
+            exit 1
             ;;
         4.3.[012]*)
             libtorrent_branch=RC_1_2
@@ -130,7 +128,7 @@ function qbittorrent_version_info() {
         *)
             # 4.4 and newer build with CMake: their requirements are read from the release's own source
             if [[ ! $QBITTORRENT_VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?$ ]] || dpkg --compare-versions "$QBITTORRENT_VERSION" lt 4.4; then
-                echo_error "qBittorrent version should be 4.1.0 or newer -- Setup will not proceed."
+                echo_error "qBittorrent version should be 4.3.0 or newer -- Setup will not proceed."
                 exit 1
             fi
             qbittorrent_read_requirements "$QBITTORRENT_VERSION" || {
@@ -381,10 +379,6 @@ function build_libtorrent_qbittorrent() {
         echo_info "Libtorrent patch found and applied!"
     else
         echo_log_only "No libtorrent patch found at /root/libtorrent-${libtorrent_branch}.patch"
-    fi
-    if [[ ${libtorrent_branch} == "RC_1_1" ]]; then
-        #Dirty hack to ensure finished library uses `libtorrent-rasterbar` for its name in the deprecated 1.1 branch
-        sed -i 's/virtual-target.add-prefix-and-suffix $(name)/virtual-target.add-prefix-and-suffix $(name)-rasterbar/g' Jamfile
     fi
     VERSION=$(grep -oP "VERSION\ = \K\d\.\d\.\d+" Jamfile)
     if [[ -n ${libtorrent_minimum_version} ]] && ! dpkg --compare-versions "${VERSION}" ge "${libtorrent_minimum_version}"; then

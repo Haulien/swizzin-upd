@@ -28,7 +28,7 @@ case ${DELUGE_VERSION} in
         deluge_version_info
         dver=$(deluged -v | grep deluged | grep -oP '\d+\.\d+\.\d+')
         users=($(_get_user_list))
-        if [[ $dver == 1.3* ]] && [[ $DELUGE_VERSION == master ]]; then
+        if [[ $dver == 1.* ]] && [[ $DELUGE_VERSION == 2.* ]]; then
             echo_info "Major version upgrade detected. User-data will be backed-up."
             for u in "${users[@]}"; do
                 echo_info "'/home/${u}/.config/deluge' -> '/home/$u/.config/deluge.$$'"

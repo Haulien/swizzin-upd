@@ -4,22 +4,28 @@ function whiptail_deluge() {
     echo_progress_start "Choosing Deluge versions"
     if [[ -z $DELUGE_VERSION ]]; then
         repov=$(get_candidate_version deluge)
-        local options=("Deluge 2.2" "" "Deluge 2.1" "" "Deluge 2.0" "") option_versions=(2.2 2.1 2.0)
+        local options=() option_versions=() series latest
+        while read -r series latest; do
+            options+=("Deluge ${series}" "(${latest})")
+            option_versions+=("$latest")
+        done < <(deluge_series)
+        if [[ ${#options[@]} -eq 0 ]]; then
+            echo_error "Could not read Deluge's releases"
+            exit 1
+        fi
         menu_insert_repo options option_versions "$repov"
-        function=$(whiptail --title "Pick deluge version" --menu "Choose a Deluge version:" --ok-button "Continue" 12 50 4 \
+        function=$(whiptail --title "Pick deluge version" --menu "Choose a Deluge version:" --ok-button "Continue" 14 50 6 \
             "${options[@]}" 3>&1 1>&2 2>&3) || {
             echo_error "Deluge version choice aborted"
             exit 1
         }
         case $function in
-            "Deluge 2.0")
-                export DELUGE_VERSION=2.0.x
-                ;;
-            "Deluge 2.1")
-                export DELUGE_VERSION=2.1.x
-                ;;
-            "Deluge 2.2")
-                export DELUGE_VERSION=2.2.x
+            "Deluge "*)
+                if ! printf '%s\n' "${options[@]}" | grep -qxF "$function"; then
+                    echo_error "$function is not a valid value for whiptail_deluge."
+                    exit 1
+                fi
+                export DELUGE_VERSION="${function#Deluge }.x"
                 ;;
             "Repo")
                 export DELUGE_VERSION=repo
@@ -67,17 +73,32 @@ function remove_ltcheckinstall() {
     fi
 }
 
+# Deluge's 2.x releases, newest first (no dev, beta or post releases)
+function deluge_releases() {
+    git ls-remote -q -t --refs https://git.deluge-torrent.org/deluge 2>> "$log" |
+        awk '{sub("refs/tags/deluge-", ""); print $2 }' | grep -E '^2\.[0-9]+\.[0-9]+$' | sort -rV
+}
+
+# "series newest-release" lines (2.2 2.2.0), newest first
+function deluge_series() {
+    deluge_releases | awk -F. '{s = $1 "." $2} !(s in seen) {seen[s] = 1; print s, $0}'
+}
+
 function deluge_version_info() {
     case $DELUGE_VERSION in
-        2.0.x)
+        2.[0-9]*.x)
+            # Every 2.x series builds the same way: only the release to build differs, its newest one
+            deluge_git_branch=$(deluge_releases | grep -m1 -E "^${DELUGE_VERSION%.x}\.[0-9]+$")
+            if [[ -z $deluge_git_branch ]]; then
+                echo_error "Deluge ${DELUGE_VERSION} has no release to build"
+                exit 1
+            fi
+            deluge_git_branch="deluge-${deluge_git_branch}"
             cryptography=openssl
             if [[ -n ${LIBTORRENT_VERSION} ]]; then
                 case $LIBTORRENT_VERSION in
-                    RC_2_0)
-                        libtorrent_branch=RC_2_0
-                        ;;
-                    RC_1_2)
-                        libtorrent_branch=RC_1_2
+                    RC_2_0 | RC_1_2)
+                        libtorrent_branch=$LIBTORRENT_VERSION
                         ;;
                     *)
                         echo_error "LIBTORRENT_VERSION must be either RC_1_2 or RC_2_0. You entered ${LIBTORRENT_VERSION}."
@@ -92,62 +113,10 @@ function deluge_version_info() {
             pythonver=python3
             pythonmajor=$(get_candidate_version python3 | cut -d. -f1-2)
             python=python3
-            deluge_git_branch=2.0.x
-            ;;
-        2.1.x)
-            cryptography=openssl
-            if [[ -n ${LIBTORRENT_VERSION} ]]; then
-                case $LIBTORRENT_VERSION in
-                    RC_2_0)
-                        libtorrent_branch=RC_2_0
-                        ;;
-                    RC_1_2)
-                        libtorrent_branch=RC_1_2
-                        ;;
-                    *)
-                        echo_error "LIBTORRENT_VERSION must be either RC_1_2 or RC_2_0. You entered ${LIBTORRENT_VERSION}."
-                        exit 1
-                        ;;
-                esac
-                echo_info "Overriding libtorrent version with ${LIBTORRENT_VERSION}"
-            else
-                libtorrent_branch=RC_1_2
-            fi
-            libtorrent_minimum_version=1.2.0
-            pythonver=python3
-            pythonmajor=$(get_candidate_version python3 | cut -d. -f1-2)
-            python=python3
-            deluge_git_branch="$(git ls-remote -q -t --refs https://git.deluge-torrent.org/deluge | awk '{sub("refs/tags/", ""); print $2 }' | awk '!/^$/' | sort -rV | grep "deluge-2.1." | grep -v "dev" | head -n 1)"
-            ;;
-        2.2.x)
-            cryptography=openssl
-            if [[ -n ${LIBTORRENT_VERSION} ]]; then
-                case $LIBTORRENT_VERSION in
-                    RC_2_0)
-                        libtorrent_branch=RC_2_0
-                        ;;
-                    RC_1_2)
-                        libtorrent_branch=RC_1_2
-                        ;;
-                    *)
-                        echo_error "LIBTORRENT_VERSION must be either RC_1_2 or RC_2_0. You entered ${LIBTORRENT_VERSION}."
-                        exit 1
-                        ;;
-                esac
-                echo_info "Overriding libtorrent version with ${LIBTORRENT_VERSION}"
-            else
-                libtorrent_branch=RC_1_2
-            fi
-            libtorrent_minimum_version=1.2.0
-            pythonver=python3
-            pythonmajor=$(get_candidate_version python3 | cut -d. -f1-2)
-            python=python3
-            deluge_git_branch="$(git ls-remote -q -t --refs https://git.deluge-torrent.org/deluge | awk '{sub("refs/tags/", ""); print $2 }' | awk '!/^$/' | sort -rV | grep "deluge-2.2." | grep -v "dev" | grep -v "post" | head -n 1)"
-            # deluge_git_branch=master
             ;;
         *)
             # Deluge 1.x needs libtorrent 1.1, which never validates tracker certificates, and Python 2
-            echo_error "Deluge version should be 2.0.x, 2.1.x, or 2.2.x. Setup will not proceed."
+            echo_error "Deluge version should be a 2.x series such as 2.2.x. Setup will not proceed."
             exit 1
             ;;
     esac
@@ -236,7 +205,7 @@ function build_deluge() {
         noexec=1
     fi
     case $DELUGE_VERSION in
-        2.2.x | 2.1.x | 2.0.x)
+        2.[0-9]*.x)
             LIST='python3 python3-setuptools python3-pip intltool python3-zope.interface python3-twisted python3-openssl python3-xdg python3-chardet python3-mako python3-packaging python3-setproctitle python3-rencode python3-pil librsvg2-common xdg-utils'
             pythonver=python3
             distver=python3
@@ -312,7 +281,7 @@ function apt_install_deluge() {
 
 function dweb_check() {
     case $DELUGE_VERSION in
-        2.2.x | 2.1.x | 2.0.x)
+        2.[0-9]*.x)
             sed -i 's|ExecStart=.*|ExecStart=/usr/bin/deluge-web -d|g' /etc/systemd/system/deluge-web@.service
             ;;
         *)
@@ -370,8 +339,15 @@ function ltconfig() {
             if ls /home/${u}/.config/deluge/plugins/ltConfig-2* > /dev/null 2>&1; then rm -f /home/${u}/.config/deluge/plugins/ltConfig-2*; fi
             ;;
         2.*)
-            ltcver=2.0.0
+            # The newest 2.x release (1.3 above keeps the plugin made for its API)
+            ltcver=$(git ls-remote -t --refs https://github.com/ratanakvlun/deluge-ltconfig.git 2>> "$log" | grep -oP 'refs/tags/v\K2\.[0-9.]+$' | sort -V | tail -n1)
+            if [[ -z $ltcver ]]; then
+                echo_warn "Could not read ltConfig's releases from GitHub; the ltConfig plugin wasn't installed or updated"
+                return 0
+            fi
             py=
+            # An older 2.x copy next to the new one would load twice
+            find /etc/skel/.config/deluge/plugins "/home/${u}/.config/deluge/plugins" -maxdepth 1 -name 'ltConfig-2*.egg' ! -name "ltConfig-${ltcver}.egg" -delete 2> /dev/null
             if [[ -f /etc/skel/.config/deluge/plugins/ltConfig-0.3.1-py2.7.egg ]]; then rm -f /etc/skel/.config/deluge/plugins/ltConfig-0.3.1-py2.7.egg; fi
             if [[ -f /home/${u}/.config/deluge/plugins/ltConfig-0.3.1-py2.7.egg ]]; then rm -f /home/${u}/.config/deluge/plugins/ltConfig-0.3.1-py2.7.egg; fi
             ;;

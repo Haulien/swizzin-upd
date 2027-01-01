@@ -4,6 +4,8 @@
 
 # 3.16.0 Stable
 
+> **This is a personal fork of [swizzin](https://github.com/swizzin/swizzin)**, maintained for my own seedbox since upstream went quiet. It adds rTorrent 0.16 support (versions read from GitHub, with `.rtorrent.rc` conversion) and ruTorrent updates; see the [changelog](CHANGELOG.md). It isn't affiliated with the swizzin team, so please don't take issues with it to their Discord or GitHub.
+
 [website](https://swizzin.ltd) \| [docs](https://swizzin.ltd/getting-started) \| [discord](https://discord.gg/bDFqAUF)
 
 Please use [Discord](https://discord.gg/bDFqAUF) for all community functions, and [GitHub discussions](https://github.com/swizzin/swizzin/discussions) for feature requests and to raise issues.

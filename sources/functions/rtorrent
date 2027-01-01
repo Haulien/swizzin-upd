@@ -177,7 +177,7 @@ function rtorrent_rc_convert() {
         rm -f "$new"
         return 0
     fi
-    if [[ $2 != nobackup ]]; then
+    if [[ ${2:-} != nobackup ]]; then
         backup="$rc.bak-$(date +%Y%m%d-%H%M%S)"
         cp -a "$rc" "$backup"
         echo_info "Converted $rc for the installed rTorrent, the old one is at $backup"

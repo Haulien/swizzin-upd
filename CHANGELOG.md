@@ -1,5 +1,17 @@
 # Changelog
 
+## [3.16.0] (Jan 1 2027)
+
+### New
+- rTorrent: the version menu lists the newest releases tagged on GitHub, plus "Other" to type any 0.15+ version (RTORRENT_VERSION works too). Adds the rTorrent 0.16 series.
+- ruTorrent: `box upgrade rutorrent` updates ruTorrent to the newest release (or RUTORRENT_VERSION), keeping config.php, user settings and third-party plugins
+
+### Fixes
+- rTorrent: `.rtorrent.rc` is converted to the commands of the installed version (0.16 renamed or removed some), with a dated backup of the old file
+
+### DX
+- GitHub Actions CI: lint (shfmt, shellcheck, shebangs), bash syntax, and tests for the rTorrent and ruTorrent changes
+
 ## [3.15.0] (Feb 12 2026)
 
 ### Removed

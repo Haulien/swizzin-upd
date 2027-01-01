@@ -28,8 +28,8 @@ apt_install "${dependency_list[@]}"
 case "${pyenv_install}" in
     true)
         pyenv_install
-        pyenv_install_version 3.8.1
-        pyenv_create_venv 3.8.1 /opt/.venv/mylar
+        pyenv_install_version 3.8
+        pyenv_create_venv 3.8 /opt/.venv/mylar
         chown -R "${mylar_owner}": /opt/.venv/mylar
         ;;
     *)

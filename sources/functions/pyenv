@@ -27,12 +27,32 @@ function pyenv_update() {
     /opt/pyenv/bin/pyenv update >> "$log" 2>&1
 }
 
-# Install a specific version of python through `pyenv` if not yet available
+# Prints the newest patch release of a Python minor version (3.11 -> 3.11.18) that pyenv can install. An exact
+# version (3.11.3) is printed as given
+# \
+# Parameters:
+# - `$1` = The minor version (or an exact one)
+function pyenv_resolve_version() {
+    local latest
+    if [[ $1 =~ ^[0-9]+\.[0-9]+$ ]]; then
+        latest=$(/opt/pyenv/bin/pyenv install --list 2>> "$log" | grep -E "^\s*${1//./\\.}\.[0-9]+\s*$" | tr -d ' ' | sort -V | tail -n1)
+        if [[ -z $latest ]]; then
+            echo_error "pyenv has no Python $1 to install"
+            exit 1
+        fi
+        echo "$latest"
+    else
+        echo "$1"
+    fi
+}
+
+# Install a version of python through `pyenv` if not yet available: a minor version (3.11) means its newest patch
+# release
 # \
 # Parameters:
 # - `$1` = The version necessary
 function pyenv_install_version() {
-    version=$1
+    version=$(pyenv_resolve_version "$1") || exit 1
     versions=$(/opt/pyenv/bin/pyenv versions 2>> "$log")
     if [[ ! $versions =~ $version ]]; then
         echo_progress_start "Compiling Python $version. This may take some time"
@@ -43,13 +63,13 @@ function pyenv_install_version() {
     fi
 }
 
-# Install venv of a specific version
+# Install venv of a version (a minor version means its newest patch release, as for pyenv_install_version)
 # \
 # Parameters:
 # - `$1` = The version necessary
 # - `$2` = Full path of the destination to create it in
 function pyenv_create_venv() {
-    version=$1
+    version=$(pyenv_resolve_version "$1") || exit 1
     destination=$2
     echo_progress_start "Creating venv ($version) in $destination"
     mkdir -p $destination

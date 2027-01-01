@@ -34,8 +34,8 @@ if [[ -f /install/.panel.lock ]]; then
         if dpkg --compare-versions ${pyenv_version} lt ${pyminver}; then
             rm_if_exists "/opt/.venv/swizzin"
             pyenv_install
-            pyenv_install_version 3.8.6
-            pyenv_create_venv 3.8.6 /opt/.venv/swizzin
+            pyenv_install_version 3.8
+            pyenv_create_venv 3.8 /opt/.venv/swizzin
             chown -R swizzin: /opt/.venv/swizzin
         fi
 

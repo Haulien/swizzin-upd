@@ -30,8 +30,8 @@ if [[ -f /install/.tautulli.lock ]]; then
         case ${PYENV} in
             True)
                 pyenv_install
-                pyenv_install_version 3.11.3
-                pyenv_create_venv 3.11.3 /opt/.venv/tautulli
+                pyenv_install_version 3.11
+                pyenv_create_venv 3.11 /opt/.venv/tautulli
                 chown -R tautulli: /opt/.venv/tautulli
                 ;;
             *)

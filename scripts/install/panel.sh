@@ -43,8 +43,8 @@ apt_install $LIST
 case ${PYENV} in
     True)
         pyenv_install
-        pyenv_install_version 3.8.6
-        pyenv_create_venv 3.8.6 /opt/.venv/swizzin
+        pyenv_install_version 3.8
+        pyenv_create_venv 3.8 /opt/.venv/swizzin
         chown -R swizzin: /opt/.venv/swizzin
         ;;
     *)

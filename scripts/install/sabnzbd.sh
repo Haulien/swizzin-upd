@@ -39,8 +39,8 @@ install_rar
 case ${PYENV} in
     True)
         pyenv_install
-        pyenv_install_version 3.11.3
-        pyenv_create_venv 3.11.3 /opt/.venv/sabnzbd
+        pyenv_install_version 3.11
+        pyenv_create_venv 3.11 /opt/.venv/sabnzbd
         chown -R ${user}: /opt/.venv/sabnzbd
         ;;
     *)

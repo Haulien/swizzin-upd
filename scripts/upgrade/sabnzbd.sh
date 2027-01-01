@@ -38,8 +38,8 @@ if dpkg --compare-versions ${localversion:-0.0} lt ${latestversion}; then
         systempy3_ver=$(get_candidate_version python3)
         if dpkg --compare-versions ${systempy3_ver} lt 3.7.0; then
             pyenv_install
-            pyenv_install_version 3.11.3
-            pyenv_create_venv 3.11.3 /opt/.venv/sabnzbd
+            pyenv_install_version 3.11
+            pyenv_create_venv 3.11 /opt/.venv/sabnzbd
             chown -R ${user}: /opt/.venv/sabnzbd
         else
             python3_venv ${user} sabnzbd
@@ -64,8 +64,8 @@ if dpkg --compare-versions ${localversion:-0.0} lt ${latestversion}; then
         systempy3_ver=$(get_candidate_version python3)
         if dpkg --compare-versions ${systempy3_ver} lt 3.7.0; then
             pyenv_install
-            pyenv_install_version 3.10.2
-            pyenv_create_venv 3.10.2 /opt/.venv/sabnzbd
+            pyenv_install_version 3.10
+            pyenv_create_venv 3.10 /opt/.venv/sabnzbd
             chown -R ${user}: /opt/.venv/sabnzbd
         else
             python3_venv ${user} sabnzbd

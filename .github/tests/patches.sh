@@ -10,7 +10,7 @@ check_patch() {
     local src
     src=$(mktemp -d)
     if git -c advice.detachedHead=false clone -q --depth 1 -b "$3" "$2" "$src" &&
-        (cd "$src" && patch -p1 --dry-run < "$repo/$4" > /dev/null); then
+        (cd "$src" && patch -p1 --dry-run <"$repo/$4" >/dev/null); then
         echo "PASS: $1"
     else
         echo "FAIL: $1"

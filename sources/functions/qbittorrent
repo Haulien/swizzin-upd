@@ -572,8 +572,14 @@ function build_qbittorrent() {
     tag=" static with ${stdcver} O3 march=native"
     #Ensure boost variables are loaded (i.e. libtorrent skipped)
     if [[ $VERSION = "4.6.7" ]]; then
+        # qBittorrent before 5.0.1 ignored SSL errors on its downloads (RSS, search plugins, the GeoIP database).
+        # The backport (qBittorrent PR #21808) ships with swizzin: fetching it at build time silently applied
+        # nothing, and a build without it must not pass for a fixed one
         echo_info "Applying security patch for qBittorrent 4.6.7"
-        curl -s https://github.com/qbittorrent/qBittorrent/commit/91943e4815ae40a273b39432340357a4ce879f3b.patch | git apply -v >> $log 2>&1
+        patch -p1 < /etc/swizzin/sources/patches/qbittorrent/qbittorrent-4.6.7-ssl-errors.patch >> "$log" 2>&1 || {
+            echo_error "The qBittorrent 4.6.7 security patch did not apply, see $log"
+            exit 1
+        }
     fi
     booststrap
     case $build_type in

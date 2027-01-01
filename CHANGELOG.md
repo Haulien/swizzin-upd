@@ -5,14 +5,21 @@
 ### New
 - rTorrent: the version menu lists the newest releases tagged on GitHub, plus "Other" to type any 0.15+ version (RTORRENT_VERSION works too). Adds the rTorrent 0.16 series.
 - qBittorrent: the menu lists every series on GitHub that the system can build (adds 5.2 and 5.3), each with its newest release, plus "Other" to type any release. For 4.4 and newer, the libtorrent, Qt and C++ requirements are read from the release's own CMake files, so new series need no script change. `QBITTORRENT_VERSION` also takes a series (e.g. `5.2`), and `latest` works again
+- Version menus (rTorrent, qBittorrent, Deluge, Transmission's source) have a Cancel button that stops the install
 - ruTorrent: `box upgrade rutorrent` updates ruTorrent to the newest release (or RUTORRENT_VERSION), keeping config.php, user settings and third-party plugins
 
 ### Fixes
+- Installing qBittorrent next to a Deluge that shares the system libtorrent rebuilt Deluge as "master", a version swizzin doesn't build
 - rTorrent: `.rtorrent.rc` is converted to the commands of the installed version (0.16 renamed or removed some, including old names such as `bind`, `ip` and `dht`), with a dated backup of the old file
 - rTorrent: on 0.16, a wildcard bind address (`0.0.0.0`, `::` or any other spelling) is commented out: it turned IPv6 off, or IPv4, where before 0.16 it meant any address
 - rTorrent: `box upgrade rtorrent` and `box update` make sure the old rTorrent has quit before starting the new one (the unit's KillMode=none left it running, so the new version exited at once)
 
+### Removed
+- qBittorrent 4.1 and 4.2, and Deluge 1.x: they need libtorrent 1.1, which never validates tracker certificates (4.2 goes with 4.1)
+- rTorrent 0.9.6 and 0.9.7, with the patches only they used. 0.15.x and 0.10.0 are no longer in the menu but can still be typed under "Other"
+
 ### Security
+- libtorrent 1.2 builds (qBittorrent, Deluge) need 1.2.12 or newer, the first to validate tracker certificates by default; `box update` warns when qBittorrent was built with an older libtorrent
 - Download listings (rTorrent, Deluge, qBittorrent, Transmission): HTML, XML and SVG files are sandboxed, so a file from a torrent can't act as you on the dashboard (upstream #1318); existing installs are fixed on `box update`
 - Panel: nginx passes the Origin header through, so the panel refuses websockets opened from other sites (upstream #1317); existing installs are fixed on `box update`
 - rTorrent builds no longer install dstat, which on Ubuntu 24.04 starts Performance Co-Pilot's network services (upstream #1319); `box update` warns where they run

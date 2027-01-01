@@ -54,6 +54,14 @@ jobs:
       - name: Run tests
         run: bash .github/tests/qbittorrent.sh
 
+  menus:
+    name: Deluge and Transmission menus
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run tests
+        run: bash .github/tests/menus.sh
+
   patches:
     name: Shipped source patches still apply
     runs-on: ubuntu-latest

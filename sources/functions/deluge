@@ -4,27 +4,15 @@ function whiptail_deluge() {
     echo_progress_start "Choosing Deluge versions"
     if [[ -z $DELUGE_VERSION ]]; then
         repov=$(get_candidate_version deluge)
-        case $(_os_codename) in
-            buster | focal | bullseye | jammy)
-                function=$(whiptail --title "Pick deluge version" --menu "Choose a Deluge version:" --ok-button "Continue" --nocancel 12 50 5 \
-                    "Repo" "${repov}" \
-                    "Deluge 2.2" "" \
-                    "Deluge 2.1" "" \
-                    "Deluge 2.0" "" \
-                    "Deluge 1.3" "" 3>&1 1>&2 2>&3)
-                ;;
-            *)
-                function=$(whiptail --title "Pick deluge version" --menu "Choose a Deluge version:" --ok-button "Continue" --nocancel 12 50 4 \
-                    "Repo" "${repov}" \
-                    "Deluge 2.2" "" \
-                    "Deluge 2.1" "" \
-                    "Deluge 2.0" "" 3>&1 1>&2 2>&3)
-                ;;
-        esac
+        function=$(whiptail --title "Pick deluge version" --menu "Choose a Deluge version:" --ok-button "Continue" 12 50 4 \
+            "Repo" "${repov}" \
+            "Deluge 2.2" "" \
+            "Deluge 2.1" "" \
+            "Deluge 2.0" "" 3>&1 1>&2 2>&3) || {
+            echo_error "Deluge version choice aborted"
+            exit 1
+        }
         case $function in
-            "Deluge 1.3")
-                export DELUGE_VERSION=1.3-stable
-                ;;
             "Deluge 2.0")
                 export DELUGE_VERSION=2.0.x
                 ;;
@@ -39,6 +27,7 @@ function whiptail_deluge() {
                 ;;
             *)
                 echo_error "$function is not a valid value for whiptail_deluge."
+                exit 1
                 ;;
         esac
     fi
@@ -81,16 +70,6 @@ function remove_ltcheckinstall() {
 
 function deluge_version_info() {
     case $DELUGE_VERSION in
-        1.3-stable)
-            cryptography=openssl
-            libtorrent_branch=RC_1_1
-            libtorrent_minimum_version=1.1.0
-            libtorrent_maximum_version=1.1.14
-            pythonver=python2.7
-            pythonmajor=2.7
-            python=python
-            deluge_git_branch=deluge-1.3.15
-            ;;
         2.0.x)
             cryptography=openssl
             if [[ -n ${LIBTORRENT_VERSION} ]]; then
@@ -168,7 +147,8 @@ function deluge_version_info() {
             # deluge_git_branch=master
             ;;
         *)
-            echo_error "Deluge version should be 1.3-stable, 2.0.x, 2.1.x, or 2.2.x. Setup will not proceed."
+            # Deluge 1.x needs libtorrent 1.1, which never validates tracker certificates, and Python 2
+            echo_error "Deluge version should be 2.0.x, 2.1.x, or 2.2.x. Setup will not proceed."
             exit 1
             ;;
     esac
@@ -223,11 +203,6 @@ function build_libtorrent_deluge() {
     #If not enabled, Deluge may not properly reannounce on unregistered torrents.
     #For more info on the change and why this is changed (including why this is not default in upstream): https://github.com/arvidn/libtorrent/issues/3226
     case $libtorrent_branch in
-        RC_1_1)
-            sed -i 's|, (arg("seconds") = 0, arg("tracker_idx") = -1, arg("flags") = 0|, (arg("seconds") = 0, arg("tracker_idx") = -1, arg("flags") = 1|g' bindings/python/src/torrent_handle.cpp
-            #Patch the Jamfile to allow 1.1 to use stage_module
-            patch -p1 < /etc/swizzin/sources/patches/deluge/Jamfile-RC_1_1.patch >> ${log} 2>&1
-            ;;
         RC_1_2)
             sed -i 's|, (arg("seconds") = 0, arg("tracker_idx") = -1, arg("flags") = reannounce_flags_t{}))|, (arg("seconds") = 0, arg("tracker_idx") = -1, arg("flags") = 1))|g' bindings/python/src/torrent_handle.cpp
             #sed -i 's|static constexpr reannounce_flags_t ignore_min_interval = 0_bit|static constexpr reannounce_flags_t ignore_min_interval = 1_bit|g' include/libtorrent/torrent_handle.hpp
@@ -268,20 +243,6 @@ function build_deluge() {
             distver=python3
             args="--python-disable-dependency=pyxdg --python-disable-dependency=pyopenssl -d python3-openssl -d python3-xdg"
             ;;
-        1.3-stable)
-            if [[ $(_os_codename) = "buster" ]]; then
-                LIST='python python-twisted python-openssl python-setuptools intltool python-xdg python-chardet python-notify python-pygame python-glade2 librsvg2-common xdg-utils python-mako'
-                pythonver=python2
-                distver=python2.7
-                args=
-            else
-                LIST='python2.7-dev intltool xdg-utils librsvg2-common'
-                PIP='twisted pyopenssl setuptools pyxdg chardet notify pygame mako service_identity Automat==20.2.0'
-                pythonver=python2.7
-                distver=python2.7
-                args=
-            fi
-            ;;
         *)
             echo_error "$DELUGE_VERSION branch not recognized. Setup will now exit"
             exit 1
@@ -311,11 +272,6 @@ function build_deluge() {
     mkdir -p /root/dist
     fpm ${args} --python-fix-dependencies --python-bin=${pythonver} --python-package-name-prefix=${pythonver} --python-setup-py-arguments=--install-layout=deb -n deluge-common -f -p /root/dist/deluge-common_VERSION.deb --description "Deluge compiled by swizzin" -s python -t deb /tmp/deluge/setup.py >> "${log}" 2>&1
     dpkg -i /root/dist/deluge-common_${VERSION}.deb >> "${log}" 2>&1
-    if [[ ${DELUGE_VERSION} == 1.3-stable ]]; then
-        #update-tracker is built into v2 (update_tracker)
-        cp /etc/swizzin/scripts/deluge.UpdateTracker.py "/usr/lib/${distver}/dist-packages/deluge/ui/console/commands/update-tracker.py"
-        chmod 644 /usr/lib/${distver}/dist-packages/deluge/ui/console/commands/update-tracker.py
-    fi
     cd /tmp
     rm -rf /tmp/deluge
     apt-mark hold deluge-common >> "${log}" 2>&1
@@ -359,9 +315,6 @@ function dweb_check() {
     case $DELUGE_VERSION in
         2.2.x | 2.1.x | 2.0.x)
             sed -i 's|ExecStart=.*|ExecStart=/usr/bin/deluge-web -d|g' /etc/systemd/system/deluge-web@.service
-            ;;
-        1.3-stable)
-            sed -i 's|ExecStart=.*|ExecStart=/usr/bin/deluge-web|g' /etc/systemd/system/deluge-web@.service
             ;;
         *)
             echo_error "$DELUGE_VERSION branch not recognized. Setup will now exit"

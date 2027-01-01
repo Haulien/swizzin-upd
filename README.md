@@ -1,14 +1,10 @@
 ![swizzin](http://i.imgur.com/JZlDKP1.png)
 
-[![CodeFactor](https://www.codefactor.io/repository/github/liaralabs/swizzin/badge)](https://www.codefactor.io/repository/github/liaralabs/swizzin) [![Discord](https://img.shields.io/discord/577667871727943696?logo=discord&logoColor=white)](https://discord.gg/sKjs9UM)  ![GitHub](https://img.shields.io/github/license/liaralabs/swizzin) ![GitHub commit activity](https://img.shields.io/github/commit-activity/m/liaralabs/swizzin) ![GitHub code size in bytes](https://img.shields.io/github/languages/code-size/liaralabs/swizzin)
+[![CI](https://github.com/Haulien/swizzin-upd/actions/workflows/ci.yml/badge.svg)](https://github.com/Haulien/swizzin-upd/actions/workflows/ci.yml) ![GitHub](https://img.shields.io/github/license/Haulien/swizzin-upd) ![GitHub last commit](https://img.shields.io/github/last-commit/Haulien/swizzin-upd)
 
 # 3.16.0 Stable
 
-> **This is a personal fork of [swizzin](https://github.com/swizzin/swizzin)**, maintained for my own seedbox since upstream went quiet. It adds rTorrent 0.16 support (versions read from GitHub, with `.rtorrent.rc` conversion) and ruTorrent updates; see the [changelog](CHANGELOG.md). It isn't affiliated with the swizzin team, so please don't take issues with it to their Discord or GitHub.
-
-[website](https://swizzin.ltd) \| [docs](https://swizzin.ltd/getting-started) \| [discord](https://discord.gg/bDFqAUF)
-
-Please use [Discord](https://discord.gg/bDFqAUF) for all community functions, and [GitHub discussions](https://github.com/swizzin/swizzin/discussions) for feature requests and to raise issues.
+> **This is a personal fork of [swizzin](https://github.com/swizzin/swizzin)**, maintained for my own seedbox since upstream went quiet. It adds rTorrent 0.16 support (versions read from GitHub, with `.rtorrent.rc` conversion) and ruTorrent updates; see the [changelog](CHANGELOG.md). It isn't affiliated with the swizzin team, so please don't take issues with it to their Discord or GitHub: [open an issue here](https://github.com/Haulien/swizzin-upd/issues/new/choose) instead.
 
 ## What is swizzin?
 Swizzin is a light, modular seedbox solution that can be installed on Debian 11/12 or Ubuntu 20.04/22.04/24.04. The QuickBox package repo has been ported over for your installing pleasure, including the panel -- if you so choose!
@@ -62,8 +58,6 @@ More info [here](https://unix.stackexchange.com/questions/7013/why-do-we-use-su-
 
 ### Advanced setup
 
-_This feature is fresh AF! If you'd like to help us improve this, please chat with us in the Discord_
-
 There's a whole bunch of options for the setup.sh to achieve custom/unattended setups, which you can read all about [in this article](https://swizzin.ltd/guides/advanced-setup). Here are a couple of examples what you can do with it.
 
 Want to use your local swizzin clone instead of cloning upstream? Use the `--local` flag!
@@ -91,9 +85,12 @@ Long-term support branches only:
 
 ## Support and Help
 
-If you have any questions, please read the [documentation](https://swizzin.ltd/getting-started) first. If you still have questions or would like to bounce some ideas off other humans, feel free to join us in [discord](https://discord.gg/bDFqAUF).
+swizzin's [documentation](https://swizzin.ltd/getting-started) still covers most of how this fork works, so it's worth a look first.
 
-Do not use GitHub issues for technical support or feature requests. GitHub issues are only to be used to report bugs and other issues with the project
+For anything else, whether it's a bug, a question or an idea, [open an issue](https://github.com/Haulien/swizzin-upd/issues/new/choose) on this fork. It helps to include:
+- the commit you're on (`box update` prints it: "HEAD is now set to ...")
+- your OS (`lsb_release -ds`)
+- what you ran, and the relevant part of `/root/logs/swizzin.log`
 
 ## This is my box. There are many like it, but this one is mine
 Box is a great tool, but it didn't quite do everything I wanted it to. That's why I've upgraded it and added a few commands intended to make your life a bit easier.
@@ -125,7 +122,7 @@ Box functions:
 ## Contributing
 We welcome any bug fixes, improvements or new applications submitted through Pull Requests. We have a short [Contributing guideline](CONTRIBUTING.md) that we'd like you to consult before so that we can keep our code clean and organized and keep your submissions supported properly.
 
-We're more than happy to talk about any changes to our codebase on the Discord server which you can find an invite link to on the top of this page.
+To talk about a change before making it, [open an issue](https://github.com/Haulien/swizzin-upd/issues/new/choose).
 
 ## Donations
 

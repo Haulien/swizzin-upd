@@ -1,0 +1,29 @@
+name: Question or help
+description: Ask how to do something, get help with your setup, or suggest an idea
+labels: [question]
+body:
+  - type: textarea
+    id: question
+    attributes:
+      label: What do you need?
+      description: What are you trying to do, and what have you tried?
+    validations:
+      required: true
+  - type: input
+    id: commit
+    attributes:
+      label: Swizzin commit
+      description: Shown by `box update` ("HEAD is now set to ..."). Leave empty if swizzin isn't installed yet.
+      placeholder: abcdef7
+  - type: input
+    id: os
+    attributes:
+      label: OS
+      description: The output of `lsb_release -ds`
+      placeholder: Debian GNU/Linux 12 (bookworm)
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or output
+      description: Anything relevant from your terminal or `/root/logs/swizzin.log`
+      render: shell

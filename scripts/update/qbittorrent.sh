@@ -34,4 +34,11 @@ if [[ -f /install/.qbittorrent.lock ]]; then
             fi
         done
     fi
+    # swizzin links libtorrent into qBittorrent, so the one it was built with is the one it runs: libtorrent only
+    # validates the HTTPS certificates of trackers and web seeds from 1.2.12 (1.1 never does)
+    qbt_libtorrent=$(dpkg-query -W -f='${Version}' libtorrent-rasterbar 2> /dev/null)
+    if [[ -n $qbt_libtorrent ]] && dpkg --compare-versions "$qbt_libtorrent" lt 1.2.12; then
+        echo_warn "qBittorrent was built with libtorrent ${qbt_libtorrent}, which doesn't validate the HTTPS certificates of trackers and web seeds, so anyone between this server and a tracker can impersonate it.
+Rebuild with a newer libtorrent: run 'box upgrade qbittorrent' and pick 4.2 or newer."
+    fi
 fi

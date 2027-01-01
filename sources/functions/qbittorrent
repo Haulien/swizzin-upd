@@ -169,6 +169,11 @@ function qbittorrent_version_info() {
             echo_log_only "qBittorrent ${QBITTORRENT_VERSION}: libtorrent ${libtorrent_branch} >= ${libtorrent_minimum_version}, Qt >= ${qt_minimum_version}, ${stdcver}"
             ;;
     esac
+    # libtorrent only validates the HTTPS certificates of trackers and web seeds from 1.2.12 (RC_1_1 never does), so
+    # neither a new build nor a libtorrent left on the system from an earlier build may be older
+    if [[ $libtorrent_branch == RC_1_2 ]]; then
+        qbt_version_max libtorrent_minimum_version 1.2.12
+    fi
 }
 
 function skip_libtorrent_qbittorrent() {
@@ -382,6 +387,10 @@ function build_libtorrent_qbittorrent() {
         sed -i 's/virtual-target.add-prefix-and-suffix $(name)/virtual-target.add-prefix-and-suffix $(name)-rasterbar/g' Jamfile
     fi
     VERSION=$(grep -oP "VERSION\ = \K\d\.\d\.\d+" Jamfile)
+    if [[ -n ${libtorrent_minimum_version} ]] && ! dpkg --compare-versions "${VERSION}" ge "${libtorrent_minimum_version}"; then
+        echo_error "libtorrent ${VERSION} is older than the ${libtorrent_minimum_version} this build needs -- Setup will not proceed."
+        exit 1
+    fi
     case $build_type in
         cmake)
             if [[ $(get_candidate_version cmake) < 3.16 ]]; then

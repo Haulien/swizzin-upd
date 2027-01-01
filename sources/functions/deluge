@@ -172,6 +172,11 @@ function deluge_version_info() {
             exit 1
             ;;
     esac
+    # libtorrent only validates the HTTPS certificates of trackers and web seeds from 1.2.12 (RC_1_1 never does), so a
+    # libtorrent left on the system from an earlier build must not be older
+    if [[ $libtorrent_branch == RC_1_2 ]] && dpkg --compare-versions "$libtorrent_minimum_version" lt 1.2.12; then
+        libtorrent_minimum_version=1.2.12
+    fi
 }
 
 function skip_libtorrent_deluge() {

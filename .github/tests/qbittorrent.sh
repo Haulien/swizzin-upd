@@ -72,6 +72,9 @@ check "5.3.2 with RC_2_0 needs libtorrent 2.0.10" test "$(settings 5.3.2 RC_2_0)
 check "4.6.7 keeps swizzin's Qt 6.4 floor" test "$(settings 4.6.7)" == "4.6.7 cmake RC_1_2 1.2.19 6.4 c++17"
 check "5.1.4 keeps swizzin's libtorrent 1.2.20 floor" test "$(settings 5.1.4)" == "5.1.4 cmake RC_1_2 1.2.20 6.5.0 c++20"
 check "4.2.5 still builds with autotools" test "$(settings 4.2.5 | cut -d' ' -f2,3)" == "autotools RC_1_2"
+check "4.2.5 needs libtorrent 1.2.12 (certificate validation)" test "$(settings 4.2.5 | cut -d' ' -f4)" == 1.2.12
+check "4.3.9 needs libtorrent 1.2.12 (certificate validation)" test "$(settings 4.3.9 | cut -d' ' -f4)" == 1.2.12
+check "4.4.5 keeps its own libtorrent 1.2.14" test "$(settings 4.4.5 | cut -d' ' -f4)" == 1.2.14
 check "series 5.2 means its newest release" test "$(settings 5.2 | cut -d' ' -f1)" == 5.2.4
 check "latest means the newest release" test "$(settings latest | cut -d' ' -f1)" == "$newest"
 (QBITTORRENT_VERSION=4.0.3 qbittorrent_version_info) >/dev/null 2>&1
